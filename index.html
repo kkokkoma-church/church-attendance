@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>교회 부서 출석부</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #EFECE6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .btn-press:active { transform: scale(0.95); }
+    .pb-safe { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="text-stone-800 antialiased selection:bg-amber-200">
+
+  <!-- Mobile-First App Container -->
+  <div id="app" class="max-w-md mx-auto min-h-screen bg-[#FAF9F6] shadow-2xl relative flex flex-col">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-church text-sm"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-stone-800 leading-tight">교회 부서 출석부</h1>
+          <div class="flex items-center gap-1.5 text-[11px] text-stone-500">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="sync-status">연결 중...</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 pb-safe">
+
+      <!-- ==========================================
+           TAB 1: 출석 체크 (Attendance Check)
+      =========================================== -->
+      <section id="tab-check" class="p-4 space-y-3.5">
+
+        <!-- Date Selector Card -->
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-stone-200/70">
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="shiftDate(-7)" class="btn-press w-10 h-10 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition" aria-label="이전 주">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div class="flex-1 text-center relative">
+              <label for="date-picker" class="cursor-pointer block">
+                <div id="display-date-main" class="text-base font-bold text-stone-800 flex items-center justify-center gap-1.5">
+                  <span>2026년 12월 20일</span>
+                  <i class="fa-regular fa-calendar text-amber-600 text-sm"></i>
+                </div>
+                <div id="display-date-sub" class="text-xs font-medium text-amber-600 mt-0.5">주일 (일요일)</div>
+              </label>
+              <input type="date" id="date-picker" onchange="onDateInputChange(this.value)" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
+            </div>
+            <button onclick="shiftDate(7)" class="btn-press w-10 h-10 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition" aria-label="다음 주">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 1부 / 2부 Segmented Switch Tabs -->
+        <div class="grid grid-cols-2 gap-2 bg-stone-200/70 p-1.5 rounded-2xl">
+          <button onclick="selectCheckService('1부')" id="check-service-1" class="btn-press py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 bg-white text-amber-700 shadow-sm">
+            <span>1부</span>
+            <span id="check-service-1-count" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">0/0</span>
+          </button>
+          <button onclick="selectCheckService('2부')" id="check-service-2" class="btn-press py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 text-stone-500 hover:text-stone-700">
+            <span>2부</span>
+            <span id="check-service-2-count" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-stone-200/80 text-stone-600">0/0</span>
+          </button>
+        </div>
+
+        <!-- Class Filter Chips (for selected service) -->
+        <div id="class-filter-container" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Real-time Summary Card -->
+        <div class="bg-gradient-to-br from-stone-800 to-stone-900 text-white rounded-2xl p-3.5 shadow-md">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-medium text-stone-300" id="summary-class-label">1부 전체 현황</span>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/15 text-amber-300">
+              출석률 <span id="sum-rate">0</span>%
+            </span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5 text-center">
+            <div class="bg-white/10 rounded-xl py-1.5 px-1">
+              <div class="text-[10px] text-stone-300">총원</div>
+              <div id="sum-total" class="text-sm font-bold mt-0.5">0</div>
+            </div>
+            <div class="bg-emerald-500/20 border border-emerald-400/30 rounded-xl py-1.5 px-1">
+              <div class="text-[10px] text-emerald-200">출석</div>
+              <div id="sum-present" class="text-sm font-bold text-emerald-300 mt-0.5">0</div>
+            </div>
+            <div class="bg-blue-500/20 border border-blue-400/30 rounded-xl py-1.5 px-1">
+              <div class="text-[10px] text-blue-200">부</div>
+              <div id="sum-father" class="text-sm font-bold text-blue-300 mt-0.5">0</div>
+            </div>
+            <div class="bg-rose-500/20 border border-rose-400/30 rounded-xl py-1.5 px-1">
+              <div class="text-[10px] text-rose-200">모</div>
+              <div id="sum-mother" class="text-sm font-bold text-rose-300 mt-0.5">0</div>
+            </div>
+            <div class="bg-stone-500/30 border border-stone-400/30 rounded-xl py-1.5 px-1">
+              <div class="text-[10px] text-stone-300">결석</div>
+              <div id="sum-absent" class="text-sm font-bold text-stone-200 mt-0.5">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grouped Class -> Student Rows -->
+        <div id="attendance-list" class="space-y-4">
+          <!-- Dynamically populated -->
+        </div>
+
+      </section>
+
+      <!-- ==========================================
+           TAB 2: 출석 통계 (Statistics)
+      =========================================== -->
+      <section id="tab-stats" class="hidden p-4 space-y-4">
+
+        <!-- Filters: Period + Service -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-stone-800"><i class="fa-solid fa-chart-column text-amber-500 mr-1.5"></i>기간별 통계</h2>
+            <div class="flex bg-stone-100 p-1 rounded-xl text-xs font-medium">
+              <button onclick="setStatsPeriod('month')" id="period-btn-month" class="px-2.5 py-1 rounded-lg bg-white text-stone-800 shadow-sm transition">이번 달</button>
+              <button onclick="setStatsPeriod('4weeks')" id="period-btn-4weeks" class="px-2.5 py-1 rounded-lg text-stone-500 transition">최근 4주</button>
+              <button onclick="setStatsPeriod('all')" id="period-btn-all" class="px-2.5 py-1 rounded-lg text-stone-500 transition">전체</button>
+            </div>
+          </div>
+
+          <!-- Service Filter -->
+          <div class="grid grid-cols-3 gap-1.5 bg-stone-100 p-1 rounded-xl text-xs font-bold">
+            <button onclick="setStatsService('ALL')" id="stat-srv-ALL" class="py-1.5 rounded-lg bg-white text-amber-700 shadow-sm transition">전체 (1·2부)</button>
+            <button onclick="setStatsService('1부')" id="stat-srv-1부" class="py-1.5 rounded-lg text-stone-500 transition">1부</button>
+            <button onclick="setStatsService('2부')" id="stat-srv-2부" class="py-1.5 rounded-lg text-stone-500 transition">2부</button>
+          </div>
+
+          <!-- Month Picker -->
+          <div id="stats-month-wrapper" class="flex items-center justify-between bg-stone-50 rounded-xl px-3 py-2 border border-stone-200/60">
+            <button onclick="shiftStatsMonth(-1)" class="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+            <span id="stats-month-label" class="text-sm font-bold text-stone-700">2026년 12월</span>
+            <button onclick="shiftStatsMonth(1)" class="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+            <div class="text-xs font-medium text-stone-500">평균 출석률</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="stat-avg-rate" class="text-2xl font-extrabold text-amber-600">0</span>
+              <span class="text-sm font-bold text-amber-600">%</span>
+            </div>
+            <div class="text-[11px] text-stone-500 mt-1.5">
+              주평균 <strong id="stat-avg-headcount" class="text-stone-700">0</strong>명 · <span id="stat-weeks-count">0주</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+            <div class="text-xs font-medium text-stone-500">부·모 동반 현황</div>
+            <div class="mt-2 space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-blue-600 font-semibold">부 참석</span>
+                <span id="stat-father-pct" class="font-bold text-stone-700">0%</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-rose-600 font-semibold">모 참석</span>
+                <span id="stat-mother-pct" class="font-bold text-stone-700">0%</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-purple-600 font-semibold">부모 동반</span>
+                <span id="stat-both-pct" class="font-bold text-stone-700">0%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1부 vs 2부 Comparison -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+          <h3 class="text-sm font-bold text-stone-800 mb-3">1부 vs 2부 출석 비교</h3>
+          <div id="stat-service-compare" class="space-y-3">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Weekly Trend Bar Chart -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+          <h3 class="text-sm font-bold text-stone-800 mb-3">주일별 출석 추이</h3>
+          <div id="stat-weekly-chart" class="h-40 flex items-end justify-around gap-2 pt-4 pb-1 px-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Class Comparison -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+          <h3 class="text-sm font-bold text-stone-800 mb-3">반별 출석률 비교</h3>
+          <div id="stat-class-list" class="space-y-3">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Student Attendance & Recent Reason -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-stone-800">학생별 출석률 및 최근 사유</h3>
+            <select id="stat-student-class-filter" onchange="renderStats()" class="text-xs bg-stone-100 border-none rounded-lg px-2 py-1 text-stone-700 font-medium">
+              <option value="ALL">전체 반</option>
+            </select>
+          </div>
+          <div id="stat-student-list" class="divide-y divide-stone-100">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ==========================================
+           TAB 3: 명단 관리 (Roster Management - Admin Only)
+      =========================================== -->
+      <section id="tab-manage" class="hidden p-4 space-y-4">
+
+        <!-- LOCKED VIEW: Admin PIN Entry -->
+        <div id="manage-locked-view" class="py-6 flex flex-col items-center justify-center">
+          <div class="bg-white w-full rounded-3xl p-6 shadow-sm border border-stone-200/70 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3 text-2xl border border-amber-200/60">
+              <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2 class="text-base font-bold text-stone-800">관리자 전용 메뉴입니다</h2>
+            <p class="text-xs text-stone-500 mt-1">명단 관리를 위해 비밀번호 4자리를 입력해 주세요.</p>
+
+            <!-- Masked PIN Dots -->
+            <div class="flex items-center justify-center gap-4 my-6" id="pin-dots">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all"></span>
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all"></span>
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all"></span>
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all"></span>
+            </div>
+
+            <p id="pin-error-msg" class="text-xs font-semibold text-rose-500 h-4 mb-2"></p>
+
+            <!-- Numeric Keypad -->
+            <div class="grid grid-cols-3 gap-2.5 max-w-[240px] mx-auto">
+              <button type="button" onclick="pressPinKey('1')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">1</button>
+              <button type="button" onclick="pressPinKey('2')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">2</button>
+              <button type="button" onclick="pressPinKey('3')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">3</button>
+              <button type="button" onclick="pressPinKey('4')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">4</button>
+              <button type="button" onclick="pressPinKey('5')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">5</button>
+              <button type="button" onclick="pressPinKey('6')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">6</button>
+              <button type="button" onclick="pressPinKey('7')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">7</button>
+              <button type="button" onclick="pressPinKey('8')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">8</button>
+              <button type="button" onclick="pressPinKey('9')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">9</button>
+              <button type="button" onclick="clearPin()" class="btn-press h-12 rounded-2xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-500 transition">초기화</button>
+              <button type="button" onclick="pressPinKey('0')" class="btn-press h-12 rounded-2xl bg-stone-50 hover:bg-stone-100 border border-stone-200/70 text-lg font-bold text-stone-700 transition">0</button>
+              <button type="button" onclick="backspacePin()" class="btn-press h-12 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-600 transition flex items-center justify-center" aria-label="지우기">
+                <i class="fa-solid fa-delete-left"></i>
+              </button>
+            </div>
+
+            <!-- Subtle Default PIN Hint (hidden once PIN is changed) -->
+            <p id="default-pin-hint" class="mt-5 text-[11px] text-stone-400 bg-stone-50 py-1.5 px-3 rounded-xl inline-block">
+              초기 비밀번호: <strong class="text-stone-600">1234</strong> (접속 후 변경 가능)
+            </p>
+          </div>
+        </div>
+
+        <!-- UNLOCKED VIEW: Admin Roster Management -->
+        <div id="manage-unlocked-view" class="hidden space-y-4">
+
+          <!-- Admin Status & Controls Bar -->
+          <div class="bg-stone-800 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-lock-open text-xs"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">관리자 모드</div>
+                <div class="text-[10px] text-stone-400">브라우저 종료 시 자동 잠금</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openPinChangeModal()" class="btn-press px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-stone-100 text-[11px] font-semibold transition">
+                <i class="fa-solid fa-key mr-1"></i>비번 변경
+              </button>
+              <button onclick="lockAdminMode()" class="btn-press px-2.5 py-1.5 rounded-xl bg-rose-500/90 hover:bg-rose-500 text-white text-[11px] font-bold transition">
+                <i class="fa-solid fa-lock mr-1"></i>잠금
+              </button>
+            </div>
+          </div>
+
+          <!-- Sample Data Banner (Admin Only) -->
+          <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-amber-900">샘플 데이터 불러오기</h3>
+              <p class="text-xs text-amber-700/90 mt-0.5">1부(사랑·믿음반), 2부(소망·기쁨반) 명단과 최근 2주 기록을 추가합니다.</p>
+            </div>
+            <button onclick="confirmLoadSample()" class="btn-press shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition">
+              불러오기
+            </button>
+          </div>
+
+          <!-- 1부 / 2부 Manage Switch -->
+          <div class="grid grid-cols-2 gap-2 bg-stone-200/70 p-1.5 rounded-2xl">
+            <button onclick="selectManageService('1부')" id="manage-service-1" class="btn-press py-2 rounded-xl text-sm font-bold transition bg-white text-amber-700 shadow-sm">
+              1부 관리
+            </button>
+            <button onclick="selectManageService('2부')" id="manage-service-2" class="btn-press py-2 rounded-xl text-sm font-bold transition text-stone-500">
+              2부 관리
+            </button>
+          </div>
+
+          <!-- Class Management for Selected Service -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-stone-800"><i class="fa-solid fa-layer-group text-amber-500 mr-1.5"></i><span id="manage-class-title">1부 반 관리</span></h3>
+            </div>
+            <form onsubmit="handleAddClass(event)" class="flex gap-2 mb-3">
+              <input type="text" id="new-class-name" placeholder="새 반 이름 (예: 온유반)" required class="flex-1 text-sm px-3 py-2 rounded-xl border border-stone-200 focus:outline-none focus:border-amber-500 bg-stone-50" />
+              <button type="submit" class="btn-press px-4 py-2 rounded-xl bg-stone-800 text-white text-xs font-bold hover:bg-stone-700 transition">추가</button>
+            </form>
+            <div id="manage-class-list" class="flex flex-wrap gap-2">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Student Management for Selected Service -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-stone-800">
+                <i class="fa-solid fa-children text-amber-500 mr-1.5"></i>
+                <span id="manage-student-title">1부 학생 명단</span> (<span id="manage-student-count">0</span>명)
+              </h3>
+              <button onclick="openStudentModal()" class="btn-press px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition">
+                <i class="fa-solid fa-plus mr-1"></i>학생 추가
+              </button>
+            </div>
+            <div id="manage-student-list" class="space-y-3">
+              <!-- Dynamically populated grouped by class -->
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Bottom Fixed Navigation -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-stone-200 px-2 py-2 flex items-center justify-around z-30">
+      <button onclick="switchTab('check')" id="nav-check" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-amber-600 font-bold transition">
+        <i class="fa-solid fa-clipboard-check text-lg mb-1"></i>
+        <span class="text-[11px]">출석 체크</span>
+      </button>
+      <button onclick="switchTab('stats')" id="nav-stats" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-stone-400 font-medium hover:text-stone-600 transition">
+        <i class="fa-solid fa-chart-pie text-lg mb-1"></i>
+        <span class="text-[11px]">출석 통계</span>
+      </button>
+      <button onclick="switchTab('manage')" id="nav-manage" class="flex-1 flex flex-col items-center py-1.5 rounded-xl text-stone-400 font-medium hover:text-stone-600 transition">
+        <i id="nav-manage-icon" class="fa-solid fa-lock text-lg mb-1"></i>
+        <span class="text-[11px]">명단 관리</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ==========================================
+       MODAL 1: 결석사유/메모 입력 모달
+  =========================================== -->
+  <div id="memo-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 id="memo-modal-title" class="text-base font-bold text-stone-800">사유 / 메모 입력</h3>
+          <p id="memo-modal-sub" class="text-xs text-stone-500">2026년 12월 20일</p>
+        </div>
+        <button onclick="closeMemoModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-500 flex items-center justify-center hover:bg-stone-200">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mb-3">
+        <div class="text-xs font-semibold text-stone-500 mb-2">자주 쓰는 사유 (원터치 추가)</div>
+        <div class="flex flex-wrap gap-1.5" id="memo-quick-tags"></div>
+      </div>
+
+      <textarea id="memo-textarea" rows="3" placeholder="결석 사유나 특이사항을 입력하세요..." class="w-full text-sm p-3 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500 resize-none"></textarea>
+
+      <div class="flex gap-2 mt-4">
+        <button onclick="clearMemoText()" class="px-4 py-2.5 rounded-xl bg-stone-100 text-stone-600 text-sm font-semibold hover:bg-stone-200 transition">지우기</button>
+        <button onclick="saveMemo()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold shadow-sm transition">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 2: 학생 추가/수정 모달
+  =========================================== -->
+  <div id="student-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="student-modal-title" class="text-base font-bold text-stone-800">학생 추가</h3>
+        <button onclick="closeStudentModal()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-500 flex items-center justify-center hover:bg-stone-200">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form onsubmit="handleSaveStudent(event)" class="space-y-3.5">
+        <input type="hidden" id="edit-student-id" />
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">이름 *</label>
+          <input type="text" id="student-name-input" required placeholder="학생 이름을 입력하세요" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">부서 구분 *</label>
+            <select id="student-service-select" onchange="updateStudentModalClassOptions()" required class="w-full text-sm px-3 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500">
+              <option value="1부">1부</option>
+              <option value="2부">2부</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">소속 반 *</label>
+            <select id="student-class-select" required class="w-full text-sm px-3 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500">
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">기본 메모 (선택)</label>
+          <input type="text" id="student-note-input" placeholder="예: 알레르기 주의, 새가족" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeStudentModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-600 text-sm font-semibold hover:bg-stone-200 transition">취소</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold shadow-sm transition">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 3: 반 이름 수정 모달
+  =========================================== -->
+  <div id="edit-class-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-stone-800 mb-3">반 이름 수정</h3>
+      <form onsubmit="handleUpdateClassName(event)" class="space-y-3">
+        <input type="hidden" id="edit-class-id" />
+        <input type="text" id="edit-class-name-input" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500" />
+        <div class="flex gap-2">
+          <button type="button" onclick="closeEditClassModal()" class="flex-1 py-2 rounded-xl bg-stone-100 text-stone-600 text-xs font-bold">취소</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 4: 커스텀 확인 모달
+  =========================================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3 text-xl">
+        <i class="fa-solid fa-circle-question"></i>
+      </div>
+      <h3 id="confirm-title" class="text-base font-bold text-stone-800 mb-1">확인</h3>
+      <p id="confirm-message" class="text-xs text-stone-500 mb-5 leading-relaxed">진행하시겠습니까?</p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-600 text-xs font-bold hover:bg-stone-200 transition">취소</button>
+        <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 5: 관리자 비밀번호 변경 모달
+  =========================================== -->
+  <div id="pin-change-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-stone-800">관리자 비밀번호 변경</h3>
+        <button onclick="closePinChangeModal()" class="w-7 h-7 rounded-full bg-stone-100 text-stone-500 flex items-center justify-center hover:bg-stone-200">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+      <form onsubmit="handleChangePin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">현재 비밀번호 (4자리)</label>
+          <input type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" id="current-pin-input" required placeholder="••••" class="w-full text-center tracking-[0.5em] text-base font-bold px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">새 비밀번호 (숫자 4자리)</label>
+          <input type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" id="new-pin-input" required placeholder="••••" class="w-full text-center tracking-[0.5em] text-base font-bold px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">새 비밀번호 확인</label>
+          <input type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" id="confirm-pin-input" required placeholder="••••" class="w-full text-center tracking-[0.5em] text-base font-bold px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <p id="pin-change-error" class="text-xs font-semibold text-rose-500 min-h-[16px]"></p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closePinChangeModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-600 text-xs font-bold">취소</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">변경 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-stone-800 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
+    <i class="fa-solid fa-check-circle text-emerald-400"></i>
+    <span id="toast-msg">저장되었습니다.</span>
+  </div>
+
+  <!-- ==========================================
+       APPLICATION LOGIC & FIREBASE SYNC
+  =========================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'church-attendance-v2';
+    const LOCAL_STORAGE_KEY = 'church_attendance_v2_local_data';
+    const SESSION_UNLOCK_KEY = 'church_attendance_admin_unlocked';
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let useLocalFallback = false;
+
+    // Data collections
+    // classes: [{ id, service: '1부'|'2부', name, order }]
+    // students: [{ id, service: '1부'|'2부', classId, className, name, note, createdAt }]
+    // attendanceMap: { 'YYYY-MM-DD': { [studentId]: { father, mother, absent, memo } } }
+    let classes = [];
+    let students = [];
+    let attendanceMap = {};
+
+    // UI State
+    let currentTab = 'check';
+    let selectedDate = getNearestSunday(new Date());
+    let checkService = '1부';
+    let selectedClassFilter = 'ALL'; // 'ALL' or classId
+    let statsPeriod = 'month';       // 'month' | '4weeks' | 'all'
+    let statsService = 'ALL';        // 'ALL' | '1부' | '2부'
+    let statsMonthDate = new Date(selectedDate + 'T00:00:00');
+    let manageService = '1부';
+    let activeMemoStudentId = null;
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    // Admin Lock State
+    let adminPin = '1234';
+    let isAdminUnlocked = sessionStorage.getItem(SESSION_UNLOCK_KEY) === 'true';
+    let pinInputBuffer = '';
+
+    const QUICK_TAGS = [
+      '감기/건강',
+      '가족여행',
+      '가정행사',
+      '늦잠/피곤',
+      '학원/일정',
+      '타교회 방문',
+      '연락두절'
+    ];
+
+    // --- Date & Utility Helpers ---
+    function formatDateISO(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getNearestSunday(baseDate) {
+      const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+      const day = d.getDay(); // 0 = Sunday
+      d.setDate(d.getDate() - day);
+      return formatDateISO(d);
+    }
+
+    function formatKoreanDate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      const dayIdx = dt.getDay();
+      return {
+        main: `${y}년 ${m}월 ${d}일`,
+        sub: dayIdx === 0 ? '주일 (일요일)' : `${weekdays[dayIdx]}요일`,
+        short: `${m}/${d}`
+      };
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getStudentClassName(student) {
+      const cls = classes.find(c => c.id === student.classId);
+      return cls ? cls.name : (student.className || '미배정');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      if (!el || !msgEl) return;
+      msgEl.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function setSyncStatus(mode, text) {
+      const dot = document.getElementById('sync-dot');
+      const status = document.getElementById('sync-status');
+      if (!dot || !status) return;
+      status.textContent = text;
+      if (mode === 'online') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else if (mode === 'local') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+      }
+    }
+
+    // --- Local Storage Fallback Helpers ---
+    function loadLocalData() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        classes = Array.isArray(parsed.classes) ? parsed.classes : [];
+        students = Array.isArray(parsed.students) ? parsed.students : [];
+        attendanceMap = parsed.attendanceMap && typeof parsed.attendanceMap === 'object' ? parsed.attendanceMap : {};
+        adminPin = parsed.adminPin ? String(parsed.adminPin) : '1234';
+      } catch (err) {
+        console.error('Local data load error:', err);
+      }
+    }
+
+    function saveLocalData() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+          classes,
+          students,
+          attendanceMap,
+          adminPin
+        }));
+      } catch (err) {
+        console.error('Local data save error:', err);
+      }
+    }
+
+    // --- Firebase Initialization & Realtime Subscription ---
+    async function initFirebase() {
+      try {
+        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+        if (!rawConfig) {
+          useLocalFallback = true;
+          loadLocalData();
+          setSyncStatus('local', '로컬 저장 모드');
+          renderAll();
+          return;
+        }
+
+        const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+        if (!firebaseConfig || !firebaseConfig.apiKey) {
+          useLocalFallback = true;
+          loadLocalData();
+          setSyncStatus('local', '로컬 저장 모드');
+          renderAll();
+          return;
+        }
+
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        setSyncStatus('online', '실시간 동기화 중');
+        subscribeCollections();
+      } catch (err) {
+        console.error('Firebase init fallback:', err);
+        useLocalFallback = true;
+        loadLocalData();
+        setSyncStatus('local', '로컬 저장 모드');
+        renderAll();
+      }
+    }
+
+    function subscribeCollections() {
+      if (!currentUser || !db) return;
+
+      const classesRef = collection(db, 'artifacts', appId, 'public', 'data', 'classes_v2');
+      const studentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'students_v2');
+      const attendanceRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance_v2');
+      const adminSettingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings_v2', 'admin');
+
+      onSnapshot(classesRef, (snap) => {
+        classes = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.service || '').localeCompare(b.service || '') || (a.order ?? 99) - (b.order ?? 99) || (a.name || '').localeCompare(b.name || '', 'ko'));
+        renderAll();
+      }, (err) => console.error('Classes error:', err));
+
+      onSnapshot(studentsRef, (snap) => {
+        students = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+        renderAll();
+      }, (err) => console.error('Students error:', err));
+
+      onSnapshot(attendanceRef, (snap) => {
+        const nextMap = {};
+        snap.docs.forEach(d => { nextMap[d.id] = d.data().records || {}; });
+        attendanceMap = nextMap;
+        renderAll();
+      }, (err) => console.error('Attendance error:', err));
+
+      onSnapshot(adminSettingsRef, (snap) => {
+        if (snap.exists() && snap.data().pin) {
+          adminPin = String(snap.data().pin);
+        } else {
+          adminPin = '1234';
+        }
+        updateDefaultPinHint();
+      }, (err) => console.error('Admin settings error:', err));
+    }
+
+    // --- Admin PIN Lock Logic ---
+    function updateNavLockIcon() {
+      const icon = document.getElementById('nav-manage-icon');
+      if (!icon) return;
+      icon.className = isAdminUnlocked
+        ? 'fa-solid fa-lock-open text-lg mb-1'
+        : 'fa-solid fa-lock text-lg mb-1';
+    }
+
+    function updateDefaultPinHint() {
+      const hint = document.getElementById('default-pin-hint');
+      if (!hint) return;
+      hint.classList.toggle('hidden', adminPin !== '1234');
+    }
+
+    function updatePinDots() {
+      const dots = document.querySelectorAll('#pin-dots span');
+      dots.forEach((dot, i) => {
+        if (i < pinInputBuffer.length) {
+          dot.className = 'w-3.5 h-3.5 rounded-full border-2 border-amber-500 bg-amber-500 scale-110 transition-all';
+        } else {
+          dot.className = 'w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all';
+        }
+      });
+    }
+
+    window.pressPinKey = function(digit) {
+      if (pinInputBuffer.length >= 4) return;
+      document.getElementById('pin-error-msg').textContent = '';
+      pinInputBuffer += digit;
+      updatePinDots();
+      if (pinInputBuffer.length === 4) {
+        setTimeout(verifyAdminPin, 120);
+      }
+    };
+
+    window.backspacePin = function() {
+      pinInputBuffer = pinInputBuffer.slice(0, -1);
+      document.getElementById('pin-error-msg').textContent = '';
+      updatePinDots();
+    };
+
+    window.clearPin = function() {
+      pinInputBuffer = '';
+      document.getElementById('pin-error-msg').textContent = '';
+      updatePinDots();
+    };
+
+    function verifyAdminPin() {
+      if (pinInputBuffer === adminPin) {
+        isAdminUnlocked = true;
+        sessionStorage.setItem(SESSION_UNLOCK_KEY, 'true');
+        pinInputBuffer = '';
+        updatePinDots();
+        updateNavLockIcon();
+        renderManageTab();
+        showToast('관리자 모드가 잠금 해제되었습니다.');
+      } else {
+        document.getElementById('pin-error-msg').textContent = '비밀번호가 일치하지 않습니다.';
+        pinInputBuffer = '';
+        updatePinDots();
+      }
+    }
+
+    window.lockAdminMode = function() {
+      isAdminUnlocked = false;
+      sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+      pinInputBuffer = '';
+      updatePinDots();
+      updateNavLockIcon();
+      renderManageTab();
+      showToast('명단 관리가 잠금 처리되었습니다.');
+    };
+
+    window.openPinChangeModal = function() {
+      document.getElementById('current-pin-input').value = '';
+      document.getElementById('new-pin-input').value = '';
+      document.getElementById('confirm-pin-input').value = '';
+      document.getElementById('pin-change-error').textContent = '';
+      document.getElementById('pin-change-modal').classList.remove('hidden');
+    };
+
+    window.closePinChangeModal = () => document.getElementById('pin-change-modal').classList.add('hidden');
+
+    window.handleChangePin = async function(e) {
+      e.preventDefault();
+      const cur = document.getElementById('current-pin-input').value.trim();
+      const next = document.getElementById('new-pin-input').value.trim();
+      const conf = document.getElementById('confirm-pin-input').value.trim();
+      const errEl = document.getElementById('pin-change-error');
+
+      if (cur !== adminPin) {
+        errEl.textContent = '현재 비밀번호가 올바르지 않습니다.';
+        return;
+      }
+      if (!/^\d{4}$/.test(next)) {
+        errEl.textContent = '새 비밀번호는 숫자 4자리로 입력해 주세요.';
+        return;
+      }
+      if (next !== conf) {
+        errEl.textContent = '새 비밀번호 확인이 일치하지 않습니다.';
+        return;
+      }
+
+      adminPin = next;
+      updateDefaultPinHint();
+      closePinChangeModal();
+
+      if (!useLocalFallback && db && currentUser) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings_v2', 'admin'), {
+            pin: next,
+            updatedAt: Date.now()
+          }, { merge: true });
+          showToast('관리자 비밀번호가 변경되었습니다.');
+        } catch (err) {
+          console.error('Save PIN error:', err);
+          showToast('비밀번호 저장 중 오류가 발생했습니다.');
+        }
+      } else {
+        saveLocalData();
+        showToast('관리자 비밀번호가 변경되었습니다.');
+      }
+    };
+
+    // --- Custom Confirm Modal ---
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const okBtn = document.getElementById('confirm-ok-btn');
+      okBtn.onclick = () => {
+        const cb = confirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    window.closeConfirmModal = function() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    };
+
+    // --- Tab Navigation ---
+    window.switchTab = function(tab) {
+      currentTab = tab;
+      ['check', 'stats', 'manage'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const navBtn = document.getElementById(`nav-${t}`);
+        navBtn.className = t === tab
+          ? 'flex-1 flex flex-col items-center py-1.5 rounded-xl text-amber-600 font-bold transition'
+          : 'flex-1 flex flex-col items-center py-1.5 rounded-xl text-stone-400 font-medium hover:text-stone-600 transition';
+      });
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // --- Tab 1 Controls ---
+    window.shiftDate = function(days) {
+      const [y, m, d] = selectedDate.split('-').map(Number);
+      selectedDate = formatDateISO(new Date(y, m - 1, d + days));
+      renderAttendanceTab();
+    };
+
+    window.onDateInputChange = function(val) {
+      if (!val) return;
+      selectedDate = val;
+      renderAttendanceTab();
+    };
+
+    window.selectCheckService = function(srv) {
+      checkService = srv;
+      selectedClassFilter = 'ALL';
+      renderAttendanceTab();
+    };
+
+    window.selectClassFilter = function(classId) {
+      selectedClassFilter = classId;
+      renderAttendanceTab();
+    };
+
+    // --- Toggle Attendance (부, 모, 결석) ---
+    window.toggleAttendance = async function(studentId, type) {
+      const dayRecords = attendanceMap[selectedDate] ? { ...attendanceMap[selectedDate] } : {};
+      const current = dayRecords[studentId]
+        ? { ...dayRecords[studentId] }
+        : { father: false, mother: false, absent: false, memo: '' };
+
+      if (type === 'father') {
+        current.father = !current.father;
+        if (current.father) current.absent = false;
+      } else if (type === 'mother') {
+        current.mother = !current.mother;
+        if (current.mother) current.absent = false;
+      } else if (type === 'absent') {
+        current.absent = !current.absent;
+        if (current.absent) {
+          current.father = false;
+          current.mother = false;
+        }
+      }
+
+      dayRecords[studentId] = current;
+      attendanceMap[selectedDate] = dayRecords;
+      renderAttendanceTab();
+
+      if (!useLocalFallback && db && currentUser) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', selectedDate), {
+            records: dayRecords,
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.error('Save attendance error:', err);
+          showToast('저장에 실패했습니다.');
+        }
+      } else {
+        saveLocalData();
+      }
+    };
+
+    // --- Memo Modal ---
+    window.openMemoModal = function(studentId) {
+      activeMemoStudentId = studentId;
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+      const rec = attendanceMap[selectedDate]?.[studentId] || {};
+      document.getElementById('memo-modal-title').textContent = `${student.name} (${student.service} ${getStudentClassName(student)})`;
+      document.getElementById('memo-modal-sub').textContent = `${formatKoreanDate(selectedDate).main} · 결석사유 및 메모`;
+      document.getElementById('memo-textarea').value = rec.memo || '';
+      document.getElementById('memo-quick-tags').innerHTML = QUICK_TAGS.map(tag => `
+        <button type="button" onclick="appendQuickTag('${tag}')" class="px-2.5 py-1 rounded-full bg-stone-100 hover:bg-amber-100 hover:text-amber-800 text-stone-600 text-xs font-medium transition">
+          + ${tag}
+        </button>
+      `).join('');
+      document.getElementById('memo-modal').classList.remove('hidden');
+    };
+
+    window.appendQuickTag = function(tag) {
+      const ta = document.getElementById('memo-textarea');
+      const val = ta.value.trim();
+      if (!val) ta.value = tag;
+      else if (!val.includes(tag)) ta.value = `${val}, ${tag}`;
+    };
+
+    window.clearMemoText = () => { document.getElementById('memo-textarea').value = ''; };
+    window.closeMemoModal = () => {
+      document.getElementById('memo-modal').classList.add('hidden');
+      activeMemoStudentId = null;
+    };
+
+    window.saveMemo = async function() {
+      if (!activeMemoStudentId) return;
+      const memoText = document.getElementById('memo-textarea').value.trim();
+      const dayRecords = attendanceMap[selectedDate] ? { ...attendanceMap[selectedDate] } : {};
+      const current = dayRecords[activeMemoStudentId]
+        ? { ...dayRecords[activeMemoStudentId] }
+        : { father: false, mother: false, absent: false, memo: '' };
+
+      current.memo = memoText;
+      dayRecords[activeMemoStudentId] = current;
+      attendanceMap[selectedDate] = dayRecords;
+
+      closeMemoModal();
+      renderAttendanceTab();
+      showToast('사유가 저장되었습니다.');
+
+      if (!useLocalFallback && db && currentUser) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', selectedDate), {
+            records: dayRecords,
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.error('Save memo error:', err);
+        }
+      } else {
+        saveLocalData();
+      }
+    };
+
+    // --- Render Tab 1: Attendance Check ---
+    function renderAttendanceTab() {
+      const dateInfo = formatKoreanDate(selectedDate);
+      document.getElementById('display-date-main').innerHTML = `<span>${dateInfo.main}</span><i class="fa-regular fa-calendar text-amber-600 text-sm"></i>`;
+      document.getElementById('display-date-sub').textContent = dateInfo.sub;
+      document.getElementById('date-picker').value = selectedDate;
+
+      const dayRecords = attendanceMap[selectedDate] || {};
+
+      // Update 1부 / 2부 switch counts & styles
+      ['1부', '2부'].forEach((srv, idx) => {
+        const srvStudents = students.filter(s => s.service === srv);
+        const srvPresent = srvStudents.filter(s => dayRecords[s.id]?.father || dayRecords[s.id]?.mother).length;
+        const btn = document.getElementById(`check-service-${idx + 1}`);
+        const badge = document.getElementById(`check-service-${idx + 1}-count`);
+        badge.textContent = `${srvPresent}/${srvStudents.length}`;
+
+        if (checkService === srv) {
+          btn.className = 'btn-press py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 bg-white text-amber-700 shadow-sm';
+          badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
+        } else {
+          btn.className = 'btn-press py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 text-stone-500 hover:text-stone-700';
+          badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-stone-300/70 text-stone-600';
+        }
+      });
+
+      // Classes belonging to selected service
+      const srvClasses = classes.filter(c => c.service === checkService);
+      const srvStudents = students.filter(s => s.service === checkService);
+
+      // Reset class filter if class no longer exists in this service
+      if (selectedClassFilter !== 'ALL' && !srvClasses.some(c => c.id === selectedClassFilter)) {
+        selectedClassFilter = 'ALL';
+      }
+
+      // Render Class Filter Chips
+      const filterContainer = document.getElementById('class-filter-container');
+      const allStyle = selectedClassFilter === 'ALL'
+        ? 'bg-stone-800 text-white shadow-sm'
+        : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50';
+      let chipsHtml = `<button onclick="selectClassFilter('ALL')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${allStyle}">전체 (${srvStudents.length})</button>`;
+
+      srvClasses.forEach(cls => {
+        const cnt = srvStudents.filter(s => s.classId === cls.id).length;
+        const active = selectedClassFilter === cls.id;
+        const clsStyle = active
+          ? 'bg-amber-500 text-white shadow-sm'
+          : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50';
+        chipsHtml += `<button onclick="selectClassFilter('${cls.id}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${clsStyle}">${escapeHtml(cls.name)} (${cnt})</button>`;
+      });
+      filterContainer.innerHTML = chipsHtml;
+
+      // Filter Students for Summary
+      const visibleStudents = selectedClassFilter === 'ALL'
+        ? srvStudents
+        : srvStudents.filter(s => s.classId === selectedClassFilter);
+
+      let total = visibleStudents.length, present = 0, fatherCnt = 0, motherCnt = 0, absentCnt = 0;
+      visibleStudents.forEach(s => {
+        const rec = dayRecords[s.id];
+        if (rec) {
+          if (rec.father || rec.mother) present++;
+          if (rec.father) fatherCnt++;
+          if (rec.mother) motherCnt++;
+          if (rec.absent) absentCnt++;
+        }
+      });
+      const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+      const selectedClsObj = srvClasses.find(c => c.id === selectedClassFilter);
+      document.getElementById('summary-class-label').textContent = selectedClsObj
+        ? `${checkService} · ${selectedClsObj.name} 현황`
+        : `${checkService} 전체 현황`;
+      document.getElementById('sum-total').textContent = total;
+      document.getElementById('sum-present').textContent = present;
+      document.getElementById('sum-father').textContent = fatherCnt;
+      document.getElementById('sum-mother').textContent = motherCnt;
+      document.getElementById('sum-absent').textContent = absentCnt;
+      document.getElementById('sum-rate').textContent = rate;
+
+      // Render Grouped Class Cards -> Compact Student Rows
+      const listEl = document.getElementById('attendance-list');
+      if (srvStudents.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-stone-200/70">
+            <div class="w-12 h-12 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-3 text-xl">
+              <i class="fa-solid fa-user-plus"></i>
+            </div>
+            <p class="text-sm font-bold text-stone-700">${checkService}에 등록된 학생이 없습니다</p>
+            <p class="text-xs text-stone-400 mt-1">관리자 전용 [명단 관리] 탭에서 반과 학생을 등록해 주세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const targetClasses = selectedClassFilter === 'ALL'
+        ? srvClasses
+        : srvClasses.filter(c => c.id === selectedClassFilter);
+
+      let html = '';
+
+      targetClasses.forEach(cls => {
+        const clsStudents = srvStudents.filter(s => s.classId === cls.id);
+        if (clsStudents.length === 0 && selectedClassFilter === 'ALL') return;
+        const clsPresent = clsStudents.filter(s => dayRecords[s.id]?.father || dayRecords[s.id]?.mother).length;
+
+        html += `
+          <div class="bg-white rounded-2xl shadow-sm border border-stone-200/70 overflow-hidden">
+            <div class="px-4 py-2.5 bg-stone-50/90 border-b border-stone-100 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <h3 class="text-sm font-bold text-stone-800">${escapeHtml(cls.name)}</h3>
+              </div>
+              <span class="text-xs font-semibold text-stone-500">
+                출석 <strong class="text-amber-600">${clsPresent}</strong> / ${clsStudents.length}명
+              </span>
+            </div>
+            <div class="divide-y divide-stone-100">
+              ${clsStudents.length === 0
+                ? `<div class="p-4 text-center text-xs text-stone-400">등록된 학생이 없습니다.</div>`
+                : clsStudents.map(s => renderStudentCheckRow(s, dayRecords[s.id])).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      // Unassigned students (if any)
+      if (selectedClassFilter === 'ALL') {
+        const assignedIds = new Set(srvClasses.map(c => c.id));
+        const unassigned = srvStudents.filter(s => !assignedIds.has(s.classId));
+        if (unassigned.length > 0) {
+          html += `
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200/70 overflow-hidden">
+              <div class="px-4 py-2.5 bg-stone-50/90 border-b border-stone-100 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-stone-600">미배정</h3>
+                <span class="text-xs text-stone-400">${unassigned.length}명</span>
+              </div>
+              <div class="divide-y divide-stone-100">
+                ${unassigned.map(s => renderStudentCheckRow(s, dayRecords[s.id])).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      listEl.innerHTML = html || `
+        <div class="bg-white rounded-2xl p-6 text-center border border-stone-200/70 text-xs text-stone-400">
+          표시할 학생이 없습니다.
+        </div>
+      `;
+    }
+
+    function renderStudentCheckRow(student, rec) {
+      const father = !!rec?.father;
+      const mother = !!rec?.mother;
+      const absent = !!rec?.absent;
+      const memo = rec?.memo ? rec.memo.trim() : '';
+
+      const fatherBtn = father
+        ? 'bg-blue-500 text-white border-blue-500 shadow-xs'
+        : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-blue-50 hover:text-blue-600';
+      const motherBtn = mother
+        ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
+        : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-rose-50 hover:text-rose-600';
+      const absentBtn = absent
+        ? 'bg-stone-700 text-white border-stone-700 shadow-xs'
+        : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-stone-200';
+      const memoBtn = memo
+        ? 'bg-amber-100 text-amber-700 border-amber-300'
+        : 'bg-stone-50 text-stone-400 border-stone-200 hover:bg-amber-50 hover:text-amber-600';
+
+      return `
+        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm font-bold text-stone-800 truncate">${escapeHtml(student.name)}</span>
+              ${student.note ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-500 truncate max-w-[90px]">${escapeHtml(student.note)}</span>` : ''}
+            </div>
+            ${memo ? `<div class="text-[11px] text-amber-700 mt-0.5 truncate"><i class="fa-regular fa-comment-dots mr-1"></i>${escapeHtml(memo)}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="toggleAttendance('${student.id}', 'father')" class="btn-press w-9 h-9 rounded-xl border text-xs font-bold transition ${fatherBtn}">부</button>
+            <button onclick="toggleAttendance('${student.id}', 'mother')" class="btn-press w-9 h-9 rounded-xl border text-xs font-bold transition ${motherBtn}">모</button>
+            <button onclick="toggleAttendance('${student.id}', 'absent')" class="btn-press px-2.5 h-9 rounded-xl border text-xs font-bold transition ${absentBtn}">결석</button>
+            <button onclick="openMemoModal('${student.id}')" class="btn-press w-9 h-9 rounded-xl border text-xs transition flex items-center justify-center ${memoBtn}" aria-label="사유 입력" title="사유 입력">
+              <i class="fa-regular ${memo ? 'fa-note-sticky' : 'fa-pen-to-square'}"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Tab 2: Statistics ---
+    window.setStatsPeriod = function(period) {
+      statsPeriod = period;
+      renderStats();
+    };
+
+    window.setStatsService = function(srv) {
+      statsService = srv;
+      renderStats();
+    };
+
+    window.shiftStatsMonth = function(delta) {
+      statsMonthDate = new Date(statsMonthDate.getFullYear(), statsMonthDate.getMonth() + delta, 1);
+      renderStats();
+    };
+
+    function getFilteredDatesForStats() {
+      const allDates = Object.keys(attendanceMap)
+        .filter(d => {
+          const recs = attendanceMap[d];
+          return recs && Object.values(recs).some(r => r.father || r.mother || r.absent);
+        })
+        .sort();
+
+      if (statsPeriod === 'all') {
+        return allDates;
+      }
+      if (statsPeriod === '4weeks') {
+        return allDates.slice(-4);
+      }
+      // 'month'
+      const y = statsMonthDate.getFullYear();
+      const m = String(statsMonthDate.getMonth() + 1).padStart(2, '0');
+      const prefix = `${y}-${m}-`;
+      return allDates.filter(d => d.startsWith(prefix));
+    }
+
+    window.renderStats = function() {
+      // Update Period buttons
+      ['month', '4weeks', 'all'].forEach(p => {
+        const btn = document.getElementById(`period-btn-${p}`);
+        btn.className = statsPeriod === p
+          ? 'px-2.5 py-1 rounded-lg bg-white text-stone-800 shadow-sm transition'
+          : 'px-2.5 py-1 rounded-lg text-stone-500 transition';
+      });
+
+      // Update Service buttons
+      ['ALL', '1부', '2부'].forEach(srv => {
+        const btn = document.getElementById(`stat-srv-${srv}`);
+        btn.className = statsService === srv
+          ? 'py-1.5 rounded-lg bg-white text-amber-700 shadow-sm transition'
+          : 'py-1.5 rounded-lg text-stone-500 transition';
+      });
+
+      // Month Picker visibility
+      const monthWrap = document.getElementById('stats-month-wrapper');
+      monthWrap.classList.toggle('hidden', statsPeriod !== 'month');
+      document.getElementById('stats-month-label').textContent = `${statsMonthDate.getFullYear()}년 ${statsMonthDate.getMonth() + 1}월`;
+
+      const dates = getFilteredDatesForStats();
+      const targetStudents = statsService === 'ALL'
+        ? students
+        : students.filter(s => s.service === statsService);
+
+      // KPI calculation
+      let totalPossible = 0;
+      let totalPresent = 0;
+      let totalFather = 0;
+      let totalMother = 0;
+      let totalBoth = 0;
+
+      const weeklyStats = dates.map(d => {
+        const dayRecs = attendanceMap[d] || {};
+        let present = 0;
+        targetStudents.forEach(s => {
+          const r = dayRecs[s.id];
+          if (r && (r.father || r.mother)) {
+            present++;
+            if (r.father) totalFather++;
+            if (r.mother) totalMother++;
+            if (r.father && r.mother) totalBoth++;
+          }
+        });
+        totalPossible += targetStudents.length;
+        totalPresent += present;
+        const rate = targetStudents.length > 0 ? Math.round((present / targetStudents.length) * 100) : 0;
+        return { date: d, present, total: targetStudents.length, rate };
+      });
+
+      const avgRate = totalPossible > 0 ? Math.round((totalPresent / totalPossible) * 100) : 0;
+      const avgHeadcount = dates.length > 0 ? (totalPresent / dates.length).toFixed(1) : '0';
+      const fatherPct = totalPresent > 0 ? Math.round((totalFather / totalPresent) * 100) : 0;
+      const motherPct = totalPresent > 0 ? Math.round((totalMother / totalPresent) * 100) : 0;
+      const bothPct = totalPresent > 0 ? Math.round((totalBoth / totalPresent) * 100) : 0;
+
+      document.getElementById('stat-avg-rate').textContent = avgRate;
+      document.getElementById('stat-avg-headcount').textContent = avgHeadcount;
+      document.getElementById('stat-weeks-count').textContent = `${dates.length}주`;
+      document.getElementById('stat-father-pct').textContent = `${fatherPct}%`;
+      document.getElementById('stat-mother-pct').textContent = `${motherPct}%`;
+      document.getElementById('stat-both-pct').textContent = `${bothPct}%`;
+
+      // 1부 vs 2부 Comparison
+      const srvCompareEl = document.getElementById('stat-service-compare');
+      srvCompareEl.innerHTML = ['1부', '2부'].map(srv => {
+        const srvStus = students.filter(s => s.service === srv);
+        let p = 0;
+        const poss = srvStus.length * dates.length;
+        dates.forEach(d => {
+          const dayRecs = attendanceMap[d] || {};
+          srvStus.forEach(s => {
+            if (dayRecs[s.id]?.father || dayRecs[s.id]?.mother) p++;
+          });
+        });
+        const r = poss > 0 ? Math.round((p / poss) * 100) : 0;
+        const avgCnt = dates.length > 0 ? (p / dates.length).toFixed(1) : '0';
+        const barColor = srv === '1부' ? 'bg-amber-500' : 'bg-teal-500';
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-bold text-stone-700">${srv} <span class="font-normal text-stone-400">(${srvStus.length}명)</span></span>
+              <span class="font-bold text-stone-800">${r}% <span class="font-normal text-stone-400">(주평균 ${avgCnt}명)</span></span>
+            </div>
+            <div class="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${r}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Weekly Trend Bar Chart
+      const chartEl = document.getElementById('stat-weekly-chart');
+      if (weeklyStats.length === 0) {
+        chartEl.innerHTML = `<div class="w-full text-center text-xs text-stone-400 self-center">해당 기간의 출석 기록이 없습니다.</div>`;
+      } else {
+        const recent = weeklyStats.slice(-6);
+        chartEl.innerHTML = recent.map(w => {
+          const barH = Math.max(8, Math.round((w.rate / 100) * 96));
+          return `
+            <div class="flex-1 flex flex-col items-center justify-end gap-1">
+              <span class="text-[10px] font-bold text-amber-600">${w.rate}%</span>
+              <div class="w-full max-w-[34px] bg-amber-400/90 rounded-t-lg transition-all duration-500 flex items-end justify-center pb-1" style="height: ${barH}px">
+                <span class="text-[9px] font-bold text-white">${w.present}</span>
+              </div>
+              <span class="text-[10px] text-stone-500 font-medium">${formatKoreanDate(w.date).short}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Class Comparison
+      const targetClasses = statsService === 'ALL'
+        ? classes
+        : classes.filter(c => c.service === statsService);
+
+      const classListEl = document.getElementById('stat-class-list');
+      if (targetClasses.length === 0) {
+        classListEl.innerHTML = `<div class="text-xs text-stone-400 text-center py-2">등록된 반이 없습니다.</div>`;
+      } else {
+        classListEl.innerHTML = targetClasses.map(cls => {
+          const clsStus = students.filter(s => s.classId === cls.id);
+          let p = 0;
+          const poss = clsStus.length * dates.length;
+          dates.forEach(d => {
+            const dayRecs = attendanceMap[d] || {};
+            clsStus.forEach(s => {
+              if (dayRecs[s.id]?.father || dayRecs[s.id]?.mother) p++;
+            });
+          });
+          const r = poss > 0 ? Math.round((p / poss) * 100) : 0;
+          return `
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-bold text-stone-700">
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 mr-1">${escapeHtml(cls.service)}</span>
+                  ${escapeHtml(cls.name)} <span class="font-normal text-stone-400">(${clsStus.length}명)</span>
+                </span>
+                <span class="font-bold text-amber-600">${r}%</span>
+              </div>
+              <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: ${r}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Student Class Filter Select
+      const stuFilterEl = document.getElementById('stat-student-class-filter');
+      const prevVal = stuFilterEl.value || 'ALL';
+      stuFilterEl.innerHTML = `<option value="ALL">전체 반</option>` +
+        targetClasses.map(c => `<option value="${c.id}">${escapeHtml(c.service)} ${escapeHtml(c.name)}</option>`).join('');
+      if (prevVal !== 'ALL' && targetClasses.some(c => c.id === prevVal)) {
+        stuFilterEl.value = prevVal;
+      } else {
+        stuFilterEl.value = 'ALL';
+      }
+
+      // Student Attendance & Recent Reason List
+      const selectedStuClass = stuFilterEl.value;
+      const filteredStus = selectedStuClass === 'ALL'
+        ? targetStudents
+        : targetStudents.filter(s => s.classId === selectedStuClass);
+
+      const stuListEl = document.getElementById('stat-student-list');
+      if (filteredStus.length === 0) {
+        stuListEl.innerHTML = `<div class="text-xs text-stone-400 text-center py-4">표시할 학생이 없습니다.</div>`;
+      } else {
+        stuListEl.innerHTML = filteredStus.map(s => {
+          let p = 0;
+          let latestMemo = '';
+          let latestMemoDate = '';
+          dates.forEach(d => {
+            const rec = attendanceMap[d]?.[s.id];
+            if (rec) {
+              if (rec.father || rec.mother) p++;
+              if (rec.memo && rec.memo.trim()) {
+                latestMemo = rec.memo.trim();
+                latestMemoDate = formatKoreanDate(d).short;
+              }
+            }
+          });
+          const rate = dates.length > 0 ? Math.round((p / dates.length) * 100) : 0;
+          const badgeColor = rate >= 80
+            ? 'bg-emerald-100 text-emerald-700'
+            : rate >= 50 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700';
+
+          return `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-bold text-stone-800">${escapeHtml(s.name)}</span>
+                  <span class="text-[10px] text-stone-400">${escapeHtml(s.service)} ${escapeHtml(getStudentClassName(s))}</span>
+                </div>
+                ${latestMemo
+                  ? `<div class="text-[11px] text-stone-500 mt-0.5 truncate"><span class="text-amber-600 font-semibold">${latestMemoDate}</span> ${escapeHtml(latestMemo)}</div>`
+                  : `<div class="text-[11px] text-stone-300 mt-0.5">기록된 사유 없음</div>`}
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${badgeColor}">${rate}%</span>
+                <div class="text-[10px] text-stone-400 mt-0.5">${p}/${dates.length}주</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    };
+
+    // --- Tab 3: Roster Management (Admin Only) ---
+    window.selectManageService = function(srv) {
+      manageService = srv;
+      renderManageTab();
+    };
+
+    function renderManageTab() {
+      updateNavLockIcon();
+      updateDefaultPinHint();
+
+      const lockedView = document.getElementById('manage-locked-view');
+      const unlockedView = document.getElementById('manage-unlocked-view');
+      if (!isAdminUnlocked) {
+        lockedView.classList.remove('hidden');
+        unlockedView.classList.add('hidden');
+        return;
+      }
+      lockedView.classList.add('hidden');
+      unlockedView.classList.remove('hidden');
+
+      ['1부', '2부'].forEach((srv, idx) => {
+        document.getElementById(`manage-service-${idx + 1}`).className = manageService === srv
+          ? 'btn-press py-2 rounded-xl text-sm font-bold transition bg-white text-amber-700 shadow-sm'
+          : 'btn-press py-2 rounded-xl text-sm font-bold transition text-stone-500 hover:text-stone-700';
+      });
+
+      document.getElementById('manage-class-title').textContent = `${manageService} 반 관리`;
+      document.getElementById('manage-student-title').textContent = `${manageService} 학생 명단`;
+
+      const srvClasses = classes.filter(c => c.service === manageService);
+      const srvStudents = students.filter(s => s.service === manageService);
+      document.getElementById('manage-student-count').textContent = srvStudents.length;
+
+      // Render Class Badges
+      const clsListEl = document.getElementById('manage-class-list');
+      if (srvClasses.length === 0) {
+        clsListEl.innerHTML = `<p class="text-xs text-stone-400">등록된 반이 없습니다. 위 입력창에서 반을 먼저 추가해 주세요.</p>`;
+      } else {
+        clsListEl.innerHTML = srvClasses.map(cls => {
+          const cnt = srvStudents.filter(s => s.classId === cls.id).length;
+          return `
+            <div class="inline-flex items-center gap-1.5 bg-stone-100 border border-stone-200/80 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-700">
+              <span>${escapeHtml(cls.name)} <span class="text-stone-400 font-normal">(${cnt})</span></span>
+              <button onclick="openEditClassModal('${cls.id}')" class="text-stone-400 hover:text-amber-600 ml-1" title="이름 수정"><i class="fa-solid fa-pen text-[10px]"></i></button>
+              <button onclick="confirmDeleteClass('${cls.id}')" class="text-stone-400 hover:text-rose-500" title="반 삭제"><i class="fa-solid fa-xmark text-xs"></i></button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Students Grouped by Class
+      const stuListEl = document.getElementById('manage-student-list');
+      if (srvStudents.length === 0) {
+        stuListEl.innerHTML = `<div class="text-xs text-stone-400 text-center py-6 bg-stone-50 rounded-xl">등록된 학생이 없습니다. [학생 추가] 버튼을 눌러 등록하세요.</div>`;
+        return;
+      }
+
+      let html = '';
+      srvClasses.forEach(cls => {
+        const clsStus = srvStudents.filter(s => s.classId === cls.id);
+        if (clsStus.length === 0) return;
+        html += `
+          <div class="border border-stone-200/70 rounded-xl overflow-hidden">
+            <div class="px-3 py-2 bg-stone-50 text-xs font-bold text-stone-600 flex items-center justify-between">
+              <span>${escapeHtml(cls.name)}</span>
+              <span class="text-stone-400">${clsStus.length}명</span>
+            </div>
+            <div class="divide-y divide-stone-100">
+              ${clsStus.map(s => renderManageStudentRow(s)).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      const assignedIds = new Set(srvClasses.map(c => c.id));
+      const unassigned = srvStudents.filter(s => !assignedIds.has(s.classId));
+      if (unassigned.length > 0) {
+        html += `
+          <div class="border border-stone-200/70 rounded-xl overflow-hidden">
+            <div class="px-3 py-2 bg-stone-50 text-xs font-bold text-stone-500">미배정 (${unassigned.length}명)</div>
+            <div class="divide-y divide-stone-100">
+              ${unassigned.map(s => renderManageStudentRow(s)).join('')}
+            </div>
+          </div>
+        `;
+      }
+      stuListEl.innerHTML = html;
+    }
+
+    function renderManageStudentRow(s) {
+      return `
+        <div class="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-stone-800">${escapeHtml(s.name)}</div>
+            ${s.note ? `<div class="text-[11px] text-stone-400 truncate">${escapeHtml(s.note)}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openStudentModal('${s.id}')" class="w-8 h-8 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-500 hover:text-amber-700 text-xs flex items-center justify-center transition" title="수정">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button onclick="confirmDeleteStudent('${s.id}')" class="w-8 h-8 rounded-lg bg-stone-100 hover:bg-rose-100 text-stone-500 hover:text-rose-600 text-xs flex items-center justify-center transition" title="삭제">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Class CRUD ---
+    window.handleAddClass = async function(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-class-name');
+      const name = input.value.trim();
+      if (!name) return;
+
+      const existing = classes.filter(c => c.service === manageService);
+      if (existing.some(c => c.name === name)) {
+        showToast('이미 같은 이름의 반이 있습니다.');
+        return;
+      }
+
+      const newCls = {
+        service: manageService,
+        name,
+        order: existing.length + 1
+      };
+      input.value = '';
+
+      if (!useLocalFallback && db && currentUser) {
+        try {
+          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'classes_v2'), newCls);
+          showToast(`${manageService} ${name}이(가) 추가되었습니다.`);
+        } catch (err) {
+          console.error('Add class error:', err);
+          showToast('반 추가 중 오류가 발생했습니다.');
+        }
+      } else {
+        classes.push({ id: 'cls_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...newCls });
+        saveLocalData();
+        renderAll();
+        showToast(`${manageService} ${name}이(가) 추가되었습니다.`);
+      }
+    };
+
+    window.openEditClassModal = function(classId) {
+      const cls = classes.find(c => c.id === classId);
+      if (!cls) return;
+      document.getElementById('edit-class-id').value = cls.id;
+      document.getElementById('edit-class-name-input').value = cls.name;
+      document.getElementById('edit-class-modal').classList.remove('hidden');
+    };
+
+    window.closeEditClassModal = () => document.getElementById('edit-class-modal').classList.add('hidden');
+
+    window.handleUpdateClassName = async function(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-class-id').value;
+      const newName = document.getElementById('edit-class-name-input').value.trim();
+      if (!id || !newName) return;
+
+      closeEditClassModal();
+
+      if (!useLocalFallback && db && currentUser) {
+        try {
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'classes_v2', id), { name: newName });
+          showToast('반 이름이 수정되었습니다.');
+        } catch (err) {
+          console.error('Update class error:', err);
+          showToast('수정에 실패했습니다.');
+        }
+      } else {
+        const target = classes.find(c => c.id === id);
+        if (target) target.name = newName;
+        saveLocalData();
+        renderAll();
+        showToast('반 이름이 수정되었습니다.');
+      }
+    };
+
+    window.confirmDeleteClass = function(classId) {
+      const cls = classes.find(c => c.id === classId);
+      if (!cls) return;
+      const count = students.filter(s => s.classId === classId).length;
+      const msg = count > 0
+        ? `[${cls.service} ${cls.name}]을(를) 삭제하면 소속 학생 ${count}명은 '미배정' 상태가 됩니다. 삭제할까요?`
+        : `[${cls.service} ${cls.name}]을(를) 삭제하시겠습니까?`;
+
+      openConfirmModal('반 삭제', msg, async () => {
+        if (!useLocalFallback && db && currentUser) {
+          try {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'classes_v2', classId));
+            showToast('반이 삭제되었습니다.');
+          } catch (err) {
+            console.error('Delete class error:', err);
+          }
+        } else {
+          classes = classes.filter(c => c.id !== classId);
+          saveLocalData();
+          renderAll();
+          showToast('반이 삭제되었습니다.');
+        }
+      });
+    };
+
+    // --- Student CRUD ---
+    window.openStudentModal = function(studentId = null) {
+      const titleEl = document.getElementById('student-modal-title');
+      const idEl = document.getElementById('edit-student-id');
+      const nameEl = document.getElementById('student-name-input');
+      const srvEl = document.getElementById('student-service-select');
+      const noteEl = document.getElementById('student-note-input');
+
+      if (studentId) {
+        const s = students.find(st => st.id === studentId);
+        if (!s) return;
+        titleEl.textContent = '학생 정보 수정';
+        idEl.value = s.id;
+        nameEl.value = s.name;
+        srvEl.value = s.service || manageService;
+        noteEl.value = s.note || '';
+        updateStudentModalClassOptions(s.classId);
+      } else {
+        const srvClasses = classes.filter(c => c.service === manageService);
+        if (srvClasses.length === 0) {
+          showToast(`먼저 ${manageService}에 반을 추가해 주세요.`);
+          return;
+        }
+        titleEl.textContent = '학생 추가';
+        idEl.value = '';
+        nameEl.value = '';
+        srvEl.value = manageService;
+        noteEl.value = '';
+        updateStudentModalClassOptions();
+      }
+      document.getElementById('student-modal').classList.remove('hidden');
+    };
+
+    window.closeStudentModal = () => document.getElementById('student-modal').classList.add('hidden');
+
+    window.updateStudentModalClassOptions = function(selectedClassId = null) {
+      const srv = document.getElementById('student-service-select').value;
+      const clsSelect = document.getElementById('student-class-select');
+      const srvClasses = classes.filter(c => c.service === srv);
+
+      if (srvClasses.length === 0) {
+        clsSelect.innerHTML = `<option value="">반을 먼저 추가하세요</option>`;
+        return;
+      }
+
+      clsSelect.innerHTML = srvClasses.map(c => `
+        <option value="${c.id}">${escapeHtml(c.name)}</option>
+      `).join('');
+
+      if (selectedClassId && srvClasses.some(c => c.id === selectedClassId)) {
+        clsSelect.value = selectedClassId;
+      }
+    };
+
+    window.handleSaveStudent = async function(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-student-id').value;
+      const name = document.getElementById('student-name-input').value.trim();
+      const service = document.getElementById('student-service-select').value;
+      const classId = document.getElementById('student-class-select').value;
+      const note = document.getElementById('student-note-input').value.trim();
+
+      if (!name || !classId) {
+        showToast('이름과 소속 반을 확인해 주세요.');
+        return;
+      }
+
+      const clsObj = classes.find(c => c.id === classId);
+      const payload = {
+        name,
+        service,
+        classId,
+        className: clsObj ? clsObj.name : '',
+        note
+      };
+
+      closeStudentModal();
+
+      if (!useLocalFallback && db && currentUser) {
+        try {
+          if (id) {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students_v2', id), payload);
+            showToast('학생 정보가 수정되었습니다.');
+          } else {
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'students_v2'), {
+              ...payload,
+              createdAt: Date.now()
+            });
+            showToast(`${name} 학생이 추가되었습니다.`);
+          }
+        } catch (err) {
+          console.error('Save student error:', err);
+          showToast('저장 중 오류가 발생했습니다.');
+        }
+      } else {
+        if (id) {
+          const idx = students.findIndex(s => s.id === id);
+          if (idx !== -1) students[idx] = { ...students[idx], ...payload };
+          showToast('학생 정보가 수정되었습니다.');
+        } else {
+          students.push({
+            id: 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            ...payload,
+            createdAt: Date.now()
+          });
+          students.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+          showToast(`${name} 학생이 추가되었습니다.`);
+        }
+        saveLocalData();
+        renderAll();
+      }
+    };
+
+    window.confirmDeleteStudent = function(studentId) {
+      const s = students.find(st => st.id === studentId);
+      if (!s) return;
+      openConfirmModal('학생 삭제', `[${s.name}] 학생을 명단에서 삭제하시겠습니까?`, async () => {
+        if (!useLocalFallback && db && currentUser) {
+          try {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students_v2', studentId));
+            showToast('학생이 삭제되었습니다.');
+          } catch (err) {
+            console.error('Delete student error:', err);
+          }
+        } else {
+          students = students.filter(st => st.id !== studentId);
+          saveLocalData();
+          renderAll();
+          showToast('학생이 삭제되었습니다.');
+        }
+      });
+    };
+
+    // --- Sample Data Loader ---
+    window.confirmLoadSample = function() {
+      openConfirmModal(
+        '샘플 데이터 불러오기',
+        '1부(사랑·믿음반)와 2부(소망·기쁨반) 샘플 학생 명단 및 최근 2주간 출석 기록을 추가합니다.',
+        loadSampleData
+      );
+    };
+
+    async function loadSampleData() {
+      const sampleClasses = [
+        { service: '1부', name: '사랑반', order: 1 },
+        { service: '1부', name: '믿음반', order: 2 },
+        { service: '2부', name: '소망반', order: 1 },
+        { service: '2부', name: '기쁨반', order: 2 }
+      ];
+
+      const sampleStudentsByClass = {
+        '1부_사랑반': [
+          { name: '김하은', note: '' },
+          { name: '이도윤', note: '새가족' },
+          { name: '박서연', note: '' }
+        ],
+        '1부_믿음반': [
+          { name: '최시우', note: '' },
+          { name: '정지아', note: '알레르기 주의' },
+          { name: '강민준', note: '' }
+        ],
+        '2부_소망반': [
+          { name: '윤서준', note: '' },
+          { name: '한지우', note: '' },
+          { name: '송예린', note: '새가족' }
+        ],
+        '2부_기쁨반': [
+          { name: '조하준', note: '' },
+          { name: '임수아', note: '' },
+          { name: '오유찬', note: '' }
+        ]
+      };
+
+      const classIdMap = {};
+
+      for (const sc of sampleClasses) {
+        const key = `${sc.service}_${sc.name}`;
+        const found = classes.find(c => c.service === sc.service && c.name === sc.name);
+        if (found) {
+          classIdMap[key] = found.id;
+        } else if (!useLocalFallback && db && currentUser) {
+          const ref = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'classes_v2'), sc);
+          classIdMap[key] = ref.id;
+        } else {
+          const id = 'cls_sample_' + key;
+          classes.push({ id, ...sc });
+          classIdMap[key] = id;
+        }
+      }
+
+      const createdStudentIds = [];
+      for (const [key, list] of Object.entries(sampleStudentsByClass)) {
+        const [service, className] = key.split('_');
+        const classId = classIdMap[key];
+        for (const item of list) {
+          const exists = students.find(s => s.service === service && s.name === item.name);
+          if (exists) {
+            createdStudentIds.push(exists.id);
+            continue;
+          }
+          const payload = {
+            service,
+            classId,
+            className,
+            name: item.name,
+            note: item.note,
+            createdAt: Date.now()
+          };
+          if (!useLocalFallback && db && currentUser) {
+            const ref = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'students_v2'), payload);
+            createdStudentIds.push(ref.id);
+          } else {
+            const id = 'stu_sample_' + Math.random().toString(36).slice(2, 8);
+            students.push({ id, ...payload });
+            createdStudentIds.push(id);
+          }
+        }
+      }
+
+      // Generate recent 2 Sundays of attendance
+      const [y, m, d] = selectedDate.split('-').map(Number);
+      const thisSun = formatDateISO(new Date(y, m - 1, d));
+      const prevSun = formatDateISO(new Date(y, m - 1, d - 7));
+
+      const buildDay = (seedOffset) => {
+        const recs = {};
+        createdStudentIds.forEach((sid, idx) => {
+          const mod = (idx + seedOffset) % 5;
+          if (mod === 0) {
+            recs[sid] = { father: true, mother: true, absent: false, memo: '' };
+          } else if (mod === 1 || mod === 2) {
+            recs[sid] = { father: false, mother: true, absent: false, memo: '' };
+          } else if (mod === 3) {
+            recs[sid] = { father: true, mother: false, absent: false, memo: '' };
+          } else {
+            recs[sid] = { father: false, mother: false, absent: true, memo: idx % 2 === 0 ? '감기/건강' : '가족여행' };
+          }
+        });
+        return recs;
+      };
+
+      const prevRecs = buildDay(1);
+      const thisRecs = buildDay(0);
+
+      if (!useLocalFallback && db && currentUser) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', prevSun), { records: prevRecs, updatedAt: Date.now() }, { merge: true });
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', thisSun), { records: thisRecs, updatedAt: Date.now() }, { merge: true });
+      } else {
+        attendanceMap[prevSun] = prevRecs;
+        attendanceMap[thisSun] = thisRecs;
+        students.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+        saveLocalData();
+        renderAll();
+      }
+
+      showToast('샘플 데이터가 불러와졌습니다.');
+    }
+
+    // --- Render All & Init ---
+    function renderAll() {
+      updateNavLockIcon();
+      if (currentTab === 'check') renderAttendanceTab();
+      if (currentTab === 'stats') renderStats();
+      if (currentTab === 'manage') renderManageTab();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
