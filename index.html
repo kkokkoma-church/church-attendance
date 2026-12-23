@@ -542,7 +542,14 @@
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'church-attendance-v2';
+    // Fixed path matching user's Firestore data (artifacts/church-attendance-v2/public/data/*_v2)
+    const appId = 'church-attendance-v2';
+    const COL_MAP = {
+      classes: 'classes_v2',
+      students: 'students_v2',
+      attendance: 'attendance_v2',
+      settings: 'settings_v2'
+    };
     const LOCAL_STORAGE_KEY = 'church_attendance_v2_local_data';
     const SESSION_UNLOCK_KEY = 'church_attendance_admin_unlocked';
     const DEFAULT_PIN = '1234';
@@ -718,24 +725,25 @@
       renderAll();
     }
 
+    // 기존 데이터가 저장된 _v2 컬렉션 경로와 정확히 일치시킴
+    const COLLECTION_MAP = {
+      classes: 'classes_v2',
+      students: 'students_v2',
+      attendance: 'attendance_v2',
+      settings: 'settings_v2'
+    };
+
     function getColRef(name) {
-      return collection(db, 'artifacts', appId, 'public', 'data', name);
+      return collection(db, 'artifacts', appId, 'public', 'data', COL_MAP[name] || name);
     }
 
     function getDocRef(name, id) {
-      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
+      return doc(db, 'artifacts', appId, 'public', 'data', COL_MAP[name] || name, id);
     }
 
     async function initFirebase() {
       try {
-        let config = USER_FIREBASE_CONFIG;
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          try {
-            const envCfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-            if (envCfg && envCfg.apiKey) config = envCfg;
-          } catch { /* fallback to USER_FIREBASE_CONFIG */ }
-        }
-
+        const config = USER_FIREBASE_CONFIG;
         const app = initializeApp(config);
         db = getFirestore(app);
         auth = getAuth(app);
@@ -763,35 +771,49 @@
           activateLocalFallback(msg);
         };
 
-        // 1) Classes listener
+        // 1) Classes listener (classes_v2)
         onSnapshot(getColRef('classes'), (snap) => {
           onConnected();
-          classes = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-            .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.name || '').localeCompare(b.name || 'ko'));
+          classes = snap.docs.map(d => {
+            const data = d.data();
+            return { id: d.id, ...data, service: data.service || data.part || '1부' };
+          }).sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.name || '').localeCompare(b.name || 'ko'));
           renderAll();
         }, onFirestoreError);
 
-        // 2) Students listener
+        // 2) Students listener (students_v2)
         onSnapshot(getColRef('students'), (snap) => {
           onConnected();
-          students = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-            .sort((a, b) => (a.name || '').localeCompare(b.name || 'ko'));
+          students = snap.docs.map(d => {
+            const data = d.data();
+            return { id: d.id, ...data, service: data.service || data.part || '1부' };
+          }).sort((a, b) => (a.name || '').localeCompare(b.name || 'ko'));
           renderAll();
         }, onFirestoreError);
 
-        // 3) Attendance listener
+        // 3) Attendance listener (attendance_v2 - supports both date-grouped and per-record docs)
         onSnapshot(getColRef('attendance'), (snap) => {
           onConnected();
           const nextMap = {};
           snap.docs.forEach(d => {
             const data = d.data();
-            nextMap[d.id] = data.records || {};
+            if (data && data.records && typeof data.records === 'object') {
+              nextMap[d.id] = { ...(nextMap[d.id] || {}), ...data.records };
+            } else if (data && data.date && data.studentId) {
+              if (!nextMap[data.date]) nextMap[data.date] = {};
+              nextMap[data.date][data.studentId] = {
+                father: Boolean(data.father),
+                mother: Boolean(data.mother),
+                absent: Boolean(data.absent),
+                memo: data.memo || ''
+              };
+            }
           });
           attendanceMap = nextMap;
           renderAll();
         }, onFirestoreError);
 
-        // 4) Admin PIN settings listener
+        // 4) Admin PIN settings listener (settings_v2)
         onSnapshot(getDocRef('settings', 'admin'), (snap) => {
           onConnected();
           if (snap.exists() && snap.data().pin) {
@@ -972,7 +994,11 @@
     // ==========================================
     function getServiceStudents(service) {
       const srvClassIds = new Set(classes.filter(c => (c.service || '1부') === service).map(c => c.id));
-      return students.filter(s => (s.service || '1부') === service || srvClassIds.has(s.classId));
+      return students.filter(s => {
+        const cls = classes.find(c => c.id === s.classId);
+        if (cls) return (cls.service || '1부') === service;
+        return (s.service || '1부') === service || srvClassIds.has(s.classId);
+      });
     }
 
     function renderCheckTab() {
@@ -1304,10 +1330,9 @@
       const targetClasses = statsService === 'ALL'
         ? classes
         : classes.filter(c => (c.service || '1부') === statsService);
-      const targetClassIds = new Set(targetClasses.map(c => c.id));
       const targetStudents = statsService === 'ALL'
         ? students
-        : students.filter(s => (s.service || '1부') === statsService || targetClassIds.has(s.classId));
+        : getServiceStudents(statsService);
 
       // Compute KPI & Weekly Series
       let totalPossible = 0;
