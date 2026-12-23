@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>교회 부서 출석부</title>
+  <title>꼬꼬마 영아부 출석부</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Pretendard Font -->
@@ -34,7 +34,7 @@
           <i class="fa-solid fa-church text-sm"></i>
         </div>
         <div>
-          <h1 class="text-base font-bold text-stone-800 leading-tight">교회 부서 출석부</h1>
+          <h1 class="text-base font-bold text-stone-800 leading-tight">꼬꼬마 영아부 출석부</h1>
           <div class="flex items-center gap-1.5 text-[11px] text-stone-500">
             <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
             <span id="sync-status">연결 중...</span>
@@ -139,9 +139,9 @@
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-bold text-stone-800"><i class="fa-solid fa-chart-column text-amber-500 mr-1.5"></i>기간별 통계</h2>
             <div class="flex bg-stone-100 p-1 rounded-xl text-xs font-medium">
-              <button onclick="setStatsPeriod('month')" id="period-btn-month" class="px-2.5 py-1 rounded-lg bg-white text-stone-800 shadow-sm transition">이번 달</button>
-              <button onclick="setStatsPeriod('4weeks')" id="period-btn-4weeks" class="px-2.5 py-1 rounded-lg text-stone-500 transition">최근 4주</button>
-              <button onclick="setStatsPeriod('all')" id="period-btn-all" class="px-2.5 py-1 rounded-lg text-stone-500 transition">전체</button>
+              <button onclick="setStatsPeriod('month')" id="period-btn-month" class="px-3 py-1 rounded-lg bg-white text-stone-800 shadow-sm transition">월</button>
+              <button onclick="setStatsPeriod('quarter')" id="period-btn-quarter" class="px-3 py-1 rounded-lg text-stone-500 transition">분기</button>
+              <button onclick="setStatsPeriod('year')" id="period-btn-year" class="px-3 py-1 rounded-lg text-stone-500 transition">년</button>
             </div>
           </div>
 
@@ -152,11 +152,11 @@
             <button onclick="setStatsService('2부')" id="stat-srv-2부" class="py-1.5 rounded-lg text-stone-500 transition">2부</button>
           </div>
 
-          <!-- Month Picker -->
+          <!-- Period Navigator (Month / Quarter / Year) -->
           <div id="stats-month-wrapper" class="flex items-center justify-between bg-stone-50 rounded-xl px-3 py-2 border border-stone-200/60">
-            <button onclick="shiftStatsMonth(-1)" class="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+            <button onclick="shiftStatsMonth(-1)" class="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center" aria-label="이전 기간"><i class="fa-solid fa-chevron-left text-xs"></i></button>
             <span id="stats-month-label" class="text-sm font-bold text-stone-700">2026년 12월</span>
-            <button onclick="shiftStatsMonth(1)" class="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+            <button onclick="shiftStatsMonth(1)" class="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center" aria-label="다음 기간"><i class="fa-solid fa-chevron-right text-xs"></i></button>
           </div>
         </div>
 
@@ -191,18 +191,18 @@
           </div>
         </div>
 
-        <!-- 1부 vs 2부 Comparison -->
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
-          <h3 class="text-sm font-bold text-stone-800 mb-3">1부 vs 2부 출석 비교</h3>
-          <div id="stat-service-compare" class="space-y-3">
+        <!-- 1부 vs 2부 Comparison (Shown when ALL is selected) -->
+        <div id="stat-service-compare-card" class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
+          <h3 class="text-sm font-bold text-stone-800 mb-3">1부 vs 2부 출석률 비교</h3>
+          <div id="stat-service-compare" class="space-y-2.5">
             <!-- Dynamically populated -->
           </div>
         </div>
 
-        <!-- Weekly Trend Bar Chart -->
+        <!-- Weekly / Monthly Trend Bar Chart -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/70">
-          <h3 class="text-sm font-bold text-stone-800 mb-3">주일별 출석 추이</h3>
-          <div id="stat-weekly-chart" class="h-40 flex items-end justify-around gap-2 pt-4 pb-1 px-1">
+          <h3 id="stat-chart-title" class="text-sm font-bold text-stone-800 mb-3">주일별 출석 추이</h3>
+          <div id="stat-weekly-chart" class="h-40 flex items-end justify-around gap-1.5 pt-4 pb-1 px-1">
             <!-- Dynamically populated -->
           </div>
         </div>
@@ -534,6 +534,21 @@
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'church-attendance-v2';
     const LOCAL_STORAGE_KEY = 'church_attendance_v2_local_data';
     const SESSION_UNLOCK_KEY = 'church_attendance_admin_unlocked';
+    const DEFAULT_PIN = '1234';
+
+    // User's Firebase Project Configuration
+    const USER_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyA-_lfaxe5YEx6AmY-m0tyP7QLjrG4ONtc",
+      authDomain: "church-attendance-a47f1.firebaseapp.com",
+      projectId: "church-attendance-a47f1",
+      storageBucket: "church-attendance-a47f1.firebasestorage.app",
+      messagingSenderId: "775035664922",
+      appId: "1:775035664922:web:737783d9346c1eda78efa3"
+    };
+
+    const QUICK_TAGS = [
+      '감기/건강', '가족여행', '가정행사', '늦잠/컨디션', '타교회방문', '학교/학원', '심방필요'
+    ];
 
     // Safe Storage Helpers (prevents SecurityError in restricted iframes)
     function safeGetSession(key) {
@@ -548,71 +563,63 @@
 
     let db = null;
     let auth = null;
-    let currentUser = null;
     let useLocalFallback = false;
 
     // Data collections
     let classes = [];
     let students = [];
     let attendanceMap = {};
+    let adminPin = DEFAULT_PIN;
 
     // UI State
     let currentTab = 'check';
     let selectedDate = getNearestSunday(new Date());
     let checkService = '1부';
     let selectedClassFilter = 'ALL'; // 'ALL' or classId
-    let statsPeriod = 'month';       // 'month' | '4weeks' | 'all'
+    let statsPeriod = 'month';       // 'month' | 'quarter' | 'year'
     let statsService = 'ALL';        // 'ALL' | '1부' | '2부'
     let statsMonthDate = new Date(selectedDate + 'T00:00:00');
     let manageService = '1부';
-    let activeMemoStudentId = null;
-    let confirmCallback = null;
-    let toastTimer = null;
 
-    // Admin Lock State
-    let adminPin = '1234';
+    // Admin PIN State
     let isAdminUnlocked = safeGetSession(SESSION_UNLOCK_KEY) === 'true';
     let pinInputBuffer = '';
 
-    const QUICK_TAGS = [
-      '감기/건강',
-      '가족여행',
-      '가정행사',
-      '늦잠/피곤',
-      '학원/일정',
-      '타교회 방문',
-      '연락두절'
-    ];
+    // Modal State
+    let memoTargetStudentId = null;
+    let confirmCallback = null;
+    let toastTimer = null;
 
-    // --- Date & Utility Helpers ---
-    function formatDateISO(date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+    // ==========================================
+    // 1. DATE & UTILITY HELPERS
+    // ==========================================
+    function formatDateISO(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
-    function getNearestSunday(baseDate) {
-      const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+    function getNearestSunday(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
       const day = d.getDay(); // 0 = Sunday
       d.setDate(d.getDate() - day);
       return formatDateISO(d);
     }
 
-    function formatKoreanDate(isoStr) {
-      const [y, m, d] = isoStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
-      const dayIdx = dt.getDay();
+    function formatKoreanDate(iso) {
+      const d = new Date(iso + 'T00:00:00');
+      const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+      const dayIdx = d.getDay();
       return {
-        main: `${y}년 ${m}월 ${d}일`,
-        sub: dayIdx === 0 ? '주일 (일요일)' : `${weekdays[dayIdx]}요일`,
-        short: `${m}/${d}`
+        main: `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`,
+        sub: dayIdx === 0 ? '주일 (일요일)' : `${days[dayIdx]}`,
+        short: `${d.getMonth() + 1}/${d.getDate()}`
       };
     }
 
     function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
+      if (!str) return '';
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -621,53 +628,61 @@
         .replace(/'/g, '&#39;');
     }
 
-    function getStudentClassName(student) {
-      const cls = classes.find(c => c.id === student.classId);
-      return cls ? cls.name : (student.className || '미배정');
-    }
-
     function showToast(msg) {
-      const el = document.getElementById('toast');
-      const msgEl = document.getElementById('toast-msg');
-      if (!el || !msgEl) return;
-      msgEl.textContent = msg;
-      el.classList.remove('opacity-0');
-      el.classList.add('opacity-100');
-      clearTimeout(toastTimer);
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
-        el.classList.remove('opacity-100');
-        el.classList.add('opacity-0');
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
       }, 2200);
     }
 
     function setSyncStatus(mode, text) {
       const dot = document.getElementById('sync-dot');
-      const status = document.getElementById('sync-status');
-      if (!dot || !status) return;
-      status.textContent = text;
+      const label = document.getElementById('sync-status');
+      if (!dot || !label) return;
+      label.textContent = text;
       if (mode === 'online') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
       } else if (mode === 'local') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-      } else if (mode === 'error') {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
       }
     }
 
-    // --- Local Storage Fallback Helpers ---
+    function getRecord(dateKey, studentId) {
+      const dayMap = attendanceMap[dateKey];
+      if (!dayMap || !dayMap[studentId]) {
+        return { father: false, mother: false, absent: false, memo: '' };
+      }
+      return dayMap[studentId];
+    }
+
+    function isPresent(rec) {
+      return Boolean(rec && (rec.father || rec.mother));
+    }
+
+    // ==========================================
+    // 2. DATA LAYER (FIREBASE + LOCAL FALLBACK)
+    // ==========================================
     function loadLocalData() {
       try {
         const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        classes = Array.isArray(parsed.classes) ? parsed.classes : [];
-        students = Array.isArray(parsed.students) ? parsed.students : [];
-        attendanceMap = parsed.attendanceMap && typeof parsed.attendanceMap === 'object' ? parsed.attendanceMap : {};
-        adminPin = parsed.adminPin ? String(parsed.adminPin) : '1234';
-      } catch (err) {
-        console.error('Local data load error:', err);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          classes = Array.isArray(parsed.classes) ? parsed.classes : [];
+          students = Array.isArray(parsed.students) ? parsed.students : [];
+          attendanceMap = parsed.attendanceMap && typeof parsed.attendanceMap === 'object' ? parsed.attendanceMap : {};
+          adminPin = parsed.adminPin || DEFAULT_PIN;
+        }
+      } catch (e) {
+        console.warn('Local storage load error:', e);
       }
     }
 
@@ -679,474 +694,515 @@
           attendanceMap,
           adminPin
         }));
-      } catch (err) {
-        console.error('Local data save error:', err);
+      } catch (e) {
+        console.warn('Local storage save error:', e);
       }
     }
 
     function activateLocalFallback(reasonText = '로컬 저장 모드') {
       if (useLocalFallback) return;
       useLocalFallback = true;
-      loadLocalData();
       setSyncStatus('local', reasonText);
+      loadLocalData();
       renderAll();
     }
 
-    // --- Firebase Initialization & Realtime Subscription ---
+    function getColRef(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+
+    function getDocRef(name, id) {
+      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
+    }
+
     async function initFirebase() {
       try {
-        const firebaseConfig = {
-          apiKey: "AIzaSyA-_lfaxe5YEx6AmY-m0tyP7QLjrG4ONtc",
-          authDomain: "church-attendance-a47f1.firebaseapp.com",
-          projectId: "church-attendance-a47f1",
-          storageBucket: "church-attendance-a47f1.firebasestorage.app",
-          messagingSenderId: "775035664922",
-          appId: "1:775035664922:web:737783d9346c1eda78efa3"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        // 익명 로그인은 선택적으로 시도 (콘솔에서 미설정 시에도 Firestore 테스트 모드로 정상 연결)
-        try {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        } catch (authErr) {
-          console.warn('Anonymous auth skipped (proceeding directly to Firestore):', authErr.code || authErr.message);
+        let config = USER_FIREBASE_CONFIG;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          try {
+            const envCfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+            if (envCfg && envCfg.apiKey) config = envCfg;
+          } catch { /* fallback to USER_FIREBASE_CONFIG */ }
         }
 
-        setSyncStatus('online', '실시간 동기화 중');
-        subscribeCollections();
+        const app = initializeApp(config);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // Optional anonymous sign-in (does not block Firestore if disabled in Firebase Console)
+        try {
+          await signInAnonymously(auth);
+        } catch (authErr) {
+          console.info('Anonymous auth skipped:', authErr?.code || authErr?.message);
+        }
+
+        let connectedOnce = false;
+        const onConnected = () => {
+          if (!connectedOnce && !useLocalFallback) {
+            connectedOnce = true;
+            setSyncStatus('online', '실시간 동기화 중');
+          }
+        };
+
+        const onFirestoreError = (err) => {
+          console.warn('Firestore error:', err?.code || err);
+          const msg = err?.code === 'permission-denied'
+            ? '로컬 모드 (DB 권한 필요)'
+            : '로컬 저장 모드';
+          activateLocalFallback(msg);
+        };
+
+        // 1) Classes listener
+        onSnapshot(getColRef('classes'), (snap) => {
+          onConnected();
+          classes = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.name || '').localeCompare(b.name || 'ko'));
+          renderAll();
+        }, onFirestoreError);
+
+        // 2) Students listener
+        onSnapshot(getColRef('students'), (snap) => {
+          onConnected();
+          students = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.name || '').localeCompare(b.name || 'ko'));
+          renderAll();
+        }, onFirestoreError);
+
+        // 3) Attendance listener
+        onSnapshot(getColRef('attendance'), (snap) => {
+          onConnected();
+          const nextMap = {};
+          snap.docs.forEach(d => {
+            const data = d.data();
+            nextMap[d.id] = data.records || {};
+          });
+          attendanceMap = nextMap;
+          renderAll();
+        }, onFirestoreError);
+
+        // 4) Admin PIN settings listener
+        onSnapshot(getDocRef('settings', 'admin'), (snap) => {
+          onConnected();
+          if (snap.exists() && snap.data().pin) {
+            adminPin = String(snap.data().pin);
+          } else {
+            adminPin = DEFAULT_PIN;
+          }
+          updateDefaultPinHint();
+        }, onFirestoreError);
+
       } catch (err) {
-        console.error('Firebase init fallback:', err);
-        activateLocalFallback('로컬 저장 모드 (Firebase 설정 확인 필요)');
+        console.warn('Firebase init failed, switching to local fallback:', err);
+        activateLocalFallback('로컬 저장 모드');
       }
     }
 
-    function subscribeCollections() {
-      if (!db) return;
+    // --- CRUD Wrappers ---
+    async function saveAttendanceRecord(dateKey, studentId, record) {
+      if (!attendanceMap[dateKey]) attendanceMap[dateKey] = {};
+      attendanceMap[dateKey][studentId] = record;
 
-      const handleSnapshotError = (label, err) => {
-        console.error(`Firestore ${label} error:`, err);
-        activateLocalFallback('로컬 저장 모드 (Firestore 권한 확인 필요)');
-      };
-
-      const classesRef = collection(db, 'artifacts', appId, 'public', 'data', 'classes_v2');
-      onSnapshot(classesRef, (snap) => {
-        if (useLocalFallback) return;
-        classes = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.order || 0) - (b.order || 0) || (a.name || '').localeCompare(b.name || '', 'ko'));
+      if (useLocalFallback || !db) {
+        saveLocalData();
         renderAll();
-      }, (err) => handleSnapshotError('classes', err));
+        return;
+      }
 
-      const studentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'students_v2');
-      onSnapshot(studentsRef, (snap) => {
-        if (useLocalFallback) return;
-        students = snap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-        renderAll();
-      }, (err) => handleSnapshotError('students', err));
-
-      const attRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance_v2');
-      onSnapshot(attRef, (snap) => {
-        if (useLocalFallback) return;
-        const nextMap = {};
-        snap.docs.forEach(d => {
-          const data = d.data();
-          nextMap[d.id] = data && data.records ? data.records : {};
-        });
-        attendanceMap = nextMap;
-        renderAll();
-      }, (err) => handleSnapshotError('attendance', err));
-
-      const adminDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings_v2', 'admin');
-      onSnapshot(adminDocRef, (snap) => {
-        if (useLocalFallback) return;
-        if (snap.exists() && snap.data().pin) {
-          adminPin = String(snap.data().pin);
-        } else {
-          adminPin = '1234';
-        }
-        updateDefaultPinHint();
-      }, (err) => handleSnapshotError('settings', err));
+      // Optimistic render
+      renderCheckTab();
+      try {
+        await setDoc(getDocRef('attendance', dateKey), {
+          date: dateKey,
+          records: { [studentId]: record },
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (err) {
+        console.error('Save attendance failed:', err);
+        showToast('저장에 실패했습니다. 네트워크를 확인하세요.');
+      }
     }
 
-    // --- Tab & Navigation ---
+    async function addClassItem(service, name) {
+      const sameServiceCount = classes.filter(c => (c.service || '1부') === service).length;
+      const newObj = { service, name, order: sameServiceCount + 1, createdAt: Date.now() };
+      if (useLocalFallback || !db) {
+        classes.push({ id: 'cls_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...newObj });
+        saveLocalData();
+        renderAll();
+        return;
+      }
+      await addDoc(getColRef('classes'), newObj);
+    }
+
+    async function updateClassItem(classId, name) {
+      if (useLocalFallback || !db) {
+        const target = classes.find(c => c.id === classId);
+        if (target) target.name = name;
+        saveLocalData();
+        renderAll();
+        return;
+      }
+      await updateDoc(getDocRef('classes', classId), { name });
+    }
+
+    async function deleteClassItem(classId) {
+      if (useLocalFallback || !db) {
+        classes = classes.filter(c => c.id !== classId);
+        students = students.filter(s => s.classId !== classId);
+        saveLocalData();
+        renderAll();
+        return;
+      }
+      await deleteDoc(getDocRef('classes', classId));
+      const relatedStudents = students.filter(s => s.classId === classId);
+      for (const st of relatedStudents) {
+        await deleteDoc(getDocRef('students', st.id));
+      }
+    }
+
+    async function saveStudentItem(studentId, payload) {
+      if (useLocalFallback || !db) {
+        if (studentId) {
+          const idx = students.findIndex(s => s.id === studentId);
+          if (idx !== -1) students[idx] = { ...students[idx], ...payload };
+        } else {
+          students.push({ id: 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...payload });
+        }
+        saveLocalData();
+        renderAll();
+        return;
+      }
+      if (studentId) {
+        await updateDoc(getDocRef('students', studentId), payload);
+      } else {
+        await addDoc(getColRef('students'), { ...payload, createdAt: Date.now() });
+      }
+    }
+
+    async function deleteStudentItem(studentId) {
+      if (useLocalFallback || !db) {
+        students = students.filter(s => s.id !== studentId);
+        saveLocalData();
+        renderAll();
+        return;
+      }
+      await deleteDoc(getDocRef('students', studentId));
+    }
+
+    async function saveAdminPin(newPin) {
+      adminPin = newPin;
+      updateDefaultPinHint();
+      if (useLocalFallback || !db) {
+        saveLocalData();
+        return;
+      }
+      await setDoc(getDocRef('settings', 'admin'), { pin: newPin, updatedAt: Date.now() }, { merge: true });
+    }
+
+    // ==========================================
+    // 3. NAVIGATION & DATE CONTROLS
+    // ==========================================
     function switchTab(tab) {
       currentTab = tab;
       ['check', 'stats', 'manage'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         const nav = document.getElementById(`nav-${t}`);
-        if (!sec || !nav) return;
-        if (t === tab) {
-          sec.classList.remove('hidden');
-          nav.classList.remove('text-stone-400', 'font-medium');
-          nav.classList.add('text-amber-600', 'font-bold');
-        } else {
-          sec.classList.add('hidden');
-          nav.classList.remove('text-amber-600', 'font-bold');
-          nav.classList.add('text-stone-400', 'font-medium');
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+        if (nav) {
+          nav.className = t === tab
+            ? 'flex-1 flex flex-col items-center py-1.5 rounded-xl text-amber-600 font-bold transition'
+            : 'flex-1 flex flex-col items-center py-1.5 rounded-xl text-stone-400 font-medium hover:text-stone-600 transition';
         }
       });
 
-      if (tab === 'check') renderAttendanceTab();
+      if (tab === 'check') renderCheckTab();
       if (tab === 'stats') renderStats();
       if (tab === 'manage') renderManageTab();
     }
 
-    function renderAll() {
-      updateDateHeader();
-      updateAdminNavIcon();
-      updateDefaultPinHint();
-      renderAttendanceTab();
-      if (currentTab === 'stats') renderStats();
-      if (currentTab === 'manage') renderManageTab();
-    }
-
-    // --- Date Controls ---
     function updateDateHeader() {
       const info = formatKoreanDate(selectedDate);
       const mainEl = document.getElementById('display-date-main');
       const subEl = document.getElementById('display-date-sub');
       const pickerEl = document.getElementById('date-picker');
-      if (mainEl) {
-        mainEl.innerHTML = `<span>${info.main}</span><i class="fa-regular fa-calendar text-amber-600 text-sm"></i>`;
-      }
+      if (mainEl) mainEl.innerHTML = `<span>${info.main}</span><i class="fa-regular fa-calendar text-amber-600 text-sm"></i>`;
       if (subEl) subEl.textContent = info.sub;
       if (pickerEl) pickerEl.value = selectedDate;
     }
 
     function shiftDate(days) {
-      const [y, m, d] = selectedDate.split('-').map(Number);
-      const dt = new Date(y, m - 1, d + days);
-      selectedDate = formatDateISO(dt);
+      const d = new Date(selectedDate + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      selectedDate = formatDateISO(d);
       updateDateHeader();
-      renderAttendanceTab();
+      renderCheckTab();
     }
 
     function onDateInputChange(val) {
       if (!val) return;
       selectedDate = val;
       updateDateHeader();
-      renderAttendanceTab();
+      renderCheckTab();
     }
 
-    // --- TAB 1: Attendance Check ---
     function selectCheckService(srv) {
       checkService = srv;
       selectedClassFilter = 'ALL';
-      renderAttendanceTab();
+      renderCheckTab();
     }
 
     function selectClassFilter(classId) {
       selectedClassFilter = classId;
-      renderAttendanceTab();
+      renderCheckTab();
     }
 
-    function getDayRecord(dateStr, studentId) {
-      const dayRecs = attendanceMap[dateStr] || {};
-      return dayRecs[studentId] || { father: false, mother: false, absent: false, memo: '' };
+    // ==========================================
+    // 4. TAB 1: ATTENDANCE CHECK RENDER & ACTIONS
+    // ==========================================
+    function getServiceStudents(service) {
+      const srvClassIds = new Set(classes.filter(c => (c.service || '1부') === service).map(c => c.id));
+      return students.filter(s => (s.service || '1부') === service || srvClassIds.has(s.classId));
     }
 
-    function renderAttendanceTab() {
-      const dayRecords = attendanceMap[selectedDate] || {};
-
-      // Service button styling & live counts
+    function renderCheckTab() {
+      // Update 1부 / 2부 switch styles & counts
       ['1부', '2부'].forEach((srv, idx) => {
         const num = idx + 1;
         const btn = document.getElementById(`check-service-${num}`);
-        const countEl = document.getElementById(`check-service-${num}-count`);
-        const srvStudents = students.filter(s => s.service === srv);
-        const presentCount = srvStudents.filter(s => {
-          const r = dayRecords[s.id];
-          return r && (r.father || r.mother);
-        }).length;
+        const badge = document.getElementById(`check-service-${num}-count`);
+        const srvStudents = getServiceStudents(srv);
+        const presentCnt = srvStudents.filter(s => isPresent(getRecord(selectedDate, s.id))).length;
 
-        if (countEl) countEl.textContent = `${presentCount}/${srvStudents.length}`;
-        if (btn && countEl) {
+        if (badge) badge.textContent = `${presentCnt}/${srvStudents.length}`;
+        if (btn) {
           if (checkService === srv) {
             btn.className = 'btn-press py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 bg-white text-amber-700 shadow-sm';
-            countEl.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
+            if (badge) badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
           } else {
             btn.className = 'btn-press py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 text-stone-500 hover:text-stone-700';
-            countEl.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-stone-200/80 text-stone-600';
+            if (badge) badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-stone-200/80 text-stone-600';
           }
         }
       });
 
-      // Class filter chips
-      const srvClasses = classes.filter(c => c.service === checkService);
+      // Class Filter Chips for current service
+      const srvClasses = classes.filter(c => (c.service || '1부') === checkService);
       if (selectedClassFilter !== 'ALL' && !srvClasses.some(c => c.id === selectedClassFilter)) {
         selectedClassFilter = 'ALL';
       }
 
-      const chipContainer = document.getElementById('class-filter-container');
-      if (chipContainer) {
-        let chipsHtml = `
-          <button onclick="selectClassFilter('ALL')" class="btn-press shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${selectedClassFilter === 'ALL' ? 'bg-stone-800 text-white shadow-sm' : 'bg-white text-stone-600 border border-stone-200/80'}">
-            전체 반
-          </button>
-        `;
+      const chipWrap = document.getElementById('class-filter-container');
+      if (chipWrap) {
+        const chips = [
+          `<button onclick="selectClassFilter('ALL')" class="btn-press shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${selectedClassFilter === 'ALL' ? 'bg-stone-800 text-white shadow-sm' : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50'}">전체 반</button>`
+        ];
         srvClasses.forEach(c => {
           const active = selectedClassFilter === c.id;
-          chipsHtml += `
-            <button onclick="selectClassFilter('${c.id}')" class="btn-press shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${active ? 'bg-amber-500 text-white shadow-sm' : 'bg-white text-stone-600 border border-stone-200/80'}">
-              ${escapeHtml(c.name)}
-            </button>
-          `;
+          chips.push(
+            `<button onclick="selectClassFilter('${c.id}')" class="btn-press shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${active ? 'bg-amber-500 text-white shadow-sm' : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50'}">${escapeHtml(c.name)}</button>`
+          );
         });
-        chipContainer.innerHTML = chipsHtml;
+        chipWrap.innerHTML = chips.join('');
       }
 
-      // Filtered students for summary
-      const srvStudents = students.filter(s => s.service === checkService);
-      const filteredStudents = selectedClassFilter === 'ALL'
-        ? srvStudents
-        : srvStudents.filter(s => s.classId === selectedClassFilter);
+      // Filtered students for Summary & List
+      const visibleClasses = selectedClassFilter === 'ALL'
+        ? srvClasses
+        : srvClasses.filter(c => c.id === selectedClassFilter);
+      const visibleClassIds = new Set(visibleClasses.map(c => c.id));
+      const filteredStudents = students.filter(s => visibleClassIds.has(s.classId));
 
-      let total = filteredStudents.length;
-      let present = 0;
-      let father = 0;
-      let mother = 0;
-      let absent = 0;
-
+      // Summary Card
+      const total = filteredStudents.length;
+      let present = 0, father = 0, mother = 0, absent = 0;
       filteredStudents.forEach(s => {
-        const r = dayRecords[s.id];
-        if (!r) return;
-        if (r.father) father++;
-        if (r.mother) mother++;
-        if (r.father || r.mother) present++;
-        else if (r.absent) absent++;
+        const rec = getRecord(selectedDate, s.id);
+        if (rec.father) father++;
+        if (rec.mother) mother++;
+        if (rec.father || rec.mother) present++;
+        if (rec.absent) absent++;
       });
-
       const rate = total > 0 ? Math.round((present / total) * 100) : 0;
-      const selectedClsObj = srvClasses.find(c => c.id === selectedClassFilter);
+
       const labelEl = document.getElementById('summary-class-label');
       if (labelEl) {
-        labelEl.textContent = selectedClsObj ? `${checkService} · ${selectedClsObj.name} 현황` : `${checkService} 전체 현황`;
+        if (selectedClassFilter === 'ALL') {
+          labelEl.textContent = `${checkService} 전체 현황`;
+        } else {
+          const cls = srvClasses.find(c => c.id === selectedClassFilter);
+          labelEl.textContent = `${checkService} · ${cls ? cls.name : ''} 현황`;
+        }
       }
-      document.getElementById('sum-rate').textContent = rate;
       document.getElementById('sum-total').textContent = total;
       document.getElementById('sum-present').textContent = present;
       document.getElementById('sum-father').textContent = father;
       document.getElementById('sum-mother').textContent = mother;
       document.getElementById('sum-absent').textContent = absent;
+      document.getElementById('sum-rate').textContent = rate;
 
-      // Render grouped class cards
+      // Render Grouped Class -> Student Rows
       const listEl = document.getElementById('attendance-list');
       if (!listEl) return;
 
-      if (srvClasses.length === 0 && srvStudents.length === 0) {
+      if (srvClasses.length === 0) {
         listEl.innerHTML = `
           <div class="bg-white rounded-2xl p-8 text-center border border-stone-200/70 shadow-sm">
             <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3 text-xl">
-              <i class="fa-solid fa-users-slash"></i>
+              <i class="fa-solid fa-users-between-lines"></i>
             </div>
-            <p class="text-sm font-bold text-stone-700">${checkService}에 등록된 반과 명단이 없습니다</p>
-            <p class="text-xs text-stone-400 mt-1">하단 [명단 관리] 탭에서 반과 학생을 등록하거나<br/>샘플 데이터를 불러와 시작해 보세요.</p>
+            <p class="text-sm font-bold text-stone-700">${checkService}에 등록된 반이 없습니다</p>
+            <p class="text-xs text-stone-500 mt-1">하단 <strong>명단 관리</strong> 탭에서 반과 학생을 등록해 주세요.</p>
           </div>
         `;
         return;
       }
 
-      const targetClasses = selectedClassFilter === 'ALL' ? srvClasses : srvClasses.filter(c => c.id === selectedClassFilter);
-      let html = '';
+      const sectionsHtml = visibleClasses.map(cls => {
+        const clsStudents = students.filter(s => s.classId === cls.id);
+        const clsPresent = clsStudents.filter(s => isPresent(getRecord(selectedDate, s.id))).length;
 
-      targetClasses.forEach(cls => {
-        const clsStudents = srvStudents.filter(s => s.classId === cls.id);
-        const clsPresent = clsStudents.filter(s => {
-          const r = dayRecords[s.id];
-          return r && (r.father || r.mother);
-        }).length;
+        const rowsHtml = clsStudents.length === 0
+          ? `<div class="py-5 text-center text-xs text-stone-400">등록된 학생이 없습니다.</div>`
+          : clsStudents.map(st => {
+              const rec = getRecord(selectedDate, st.id);
+              const hasMemo = Boolean(rec.memo && rec.memo.trim());
+              const fatherCls = rec.father
+                ? 'bg-blue-500 text-white border-blue-500 shadow-sm'
+                : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-blue-50 hover:text-blue-600';
+              const motherCls = rec.mother
+                ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
+                : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-rose-50 hover:text-rose-600';
+              const absentCls = rec.absent
+                ? 'bg-stone-700 text-white border-stone-700 shadow-sm'
+                : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-stone-200';
+              const memoCls = hasMemo
+                ? 'bg-amber-100 text-amber-700 border-amber-300'
+                : 'bg-stone-50 text-stone-400 border-stone-200 hover:bg-amber-50 hover:text-amber-600';
 
-        html += `
+              return `
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-sm font-bold text-stone-800 truncate">${escapeHtml(st.name)}</span>
+                      ${st.note ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-500 truncate max-w-[90px]">${escapeHtml(st.note)}</span>` : ''}
+                    </div>
+                    ${hasMemo ? `<div onclick="openMemoModal('${st.id}')" class="cursor-pointer mt-1 text-[11px] text-amber-700 bg-amber-50/90 border border-amber-200/60 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 max-w-full truncate"><i class="fa-regular fa-comment-dots text-[10px] shrink-0"></i><span class="truncate">${escapeHtml(rec.memo)}</span></div>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="toggleAttendance('${st.id}', 'father')" class="btn-press w-9 h-9 rounded-xl border text-xs font-bold transition flex items-center justify-center ${fatherCls}">부</button>
+                    <button onclick="toggleAttendance('${st.id}', 'mother')" class="btn-press w-9 h-9 rounded-xl border text-xs font-bold transition flex items-center justify-center ${motherCls}">모</button>
+                    <button onclick="toggleAttendance('${st.id}', 'absent')" class="btn-press px-2.5 h-9 rounded-xl border text-xs font-bold transition flex items-center justify-center ${absentCls}">결석</button>
+                    <button onclick="openMemoModal('${st.id}')" class="btn-press w-9 h-9 rounded-xl border text-xs transition flex items-center justify-center ${memoCls}" aria-label="결석사유/메모" title="사유/메모">
+                      <i class="fa-${hasMemo ? 'solid' : 'regular'} fa-note-sticky"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+        return `
           <div class="bg-white rounded-2xl shadow-sm border border-stone-200/70 overflow-hidden">
-            <div class="px-3.5 py-2.5 bg-stone-50/90 border-b border-stone-100 flex items-center justify-between">
+            <div class="px-3.5 py-2.5 bg-stone-50/90 border-b border-stone-200/60 flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                <h3 class="text-xs font-extrabold text-stone-700">${escapeHtml(cls.name)}</h3>
+                <h3 class="text-xs font-bold text-stone-700">${escapeHtml(cls.name)}</h3>
               </div>
-              <span class="text-[11px] font-bold text-stone-500">출석 <strong class="text-amber-600">${clsPresent}</strong> / ${clsStudents.length}명</span>
+              <span class="text-[11px] font-semibold text-stone-500">출석 <strong class="text-amber-600">${clsPresent}</strong> / ${clsStudents.length}명</span>
             </div>
             <div class="divide-y divide-stone-100">
-              ${clsStudents.length === 0
-                ? `<div class="py-5 text-center text-xs text-stone-400">등록된 학생이 없습니다.</div>`
-                : clsStudents.map(s => renderStudentAttendanceRow(s, dayRecords[s.id])).join('')}
+              ${rowsHtml}
             </div>
           </div>
         `;
       });
 
-      // Unassigned students in this service
-      if (selectedClassFilter === 'ALL') {
-        const classIds = new Set(srvClasses.map(c => c.id));
-        const unassigned = srvStudents.filter(s => !classIds.has(s.classId));
-        if (unassigned.length > 0) {
-          html += `
-            <div class="bg-white rounded-2xl shadow-sm border border-stone-200/70 overflow-hidden">
-              <div class="px-3.5 py-2.5 bg-stone-50/90 border-b border-stone-100 flex items-center justify-between">
-                <h3 class="text-xs font-extrabold text-stone-500">미배정</h3>
-                <span class="text-[11px] font-bold text-stone-400">${unassigned.length}명</span>
-              </div>
-              <div class="divide-y divide-stone-100">
-                ${unassigned.map(s => renderStudentAttendanceRow(s, dayRecords[s.id])).join('')}
-              </div>
-            </div>
-          `;
-        }
-      }
-
-      listEl.innerHTML = html;
-    }
-
-    function renderStudentAttendanceRow(student, record) {
-      const r = record || { father: false, mother: false, absent: false, memo: '' };
-      const hasMemo = Boolean(r.memo && r.memo.trim());
-
-      const fatherCls = r.father
-        ? 'bg-blue-500 text-white border-blue-500 shadow-sm'
-        : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-blue-50';
-      const motherCls = r.mother
-        ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
-        : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-rose-50';
-      const absentCls = r.absent
-        ? 'bg-stone-700 text-white border-stone-700 shadow-sm'
-        : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-stone-100';
-      const memoCls = hasMemo
-        ? 'bg-amber-100 text-amber-700 border-amber-300'
-        : 'bg-stone-50 text-stone-400 border-stone-200 hover:bg-stone-100';
-
-      return `
-        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <span class="text-sm font-bold text-stone-800 truncate">${escapeHtml(student.name)}</span>
-              ${student.note ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-500 truncate max-w-[90px]">${escapeHtml(student.note)}</span>` : ''}
-            </div>
-            ${hasMemo ? `<div class="text-[11px] text-amber-700 font-medium mt-0.5 truncate"><i class="fa-regular fa-comment-dots mr-1"></i>${escapeHtml(r.memo)}</div>` : ''}
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="toggleAttendance('${student.id}', 'father')" class="btn-press w-9 h-9 rounded-xl border text-xs font-extrabold transition flex items-center justify-center ${fatherCls}">부</button>
-            <button onclick="toggleAttendance('${student.id}', 'mother')" class="btn-press w-9 h-9 rounded-xl border text-xs font-extrabold transition flex items-center justify-center ${motherCls}">모</button>
-            <button onclick="toggleAttendance('${student.id}', 'absent')" class="btn-press px-2.5 h-9 rounded-xl border text-xs font-extrabold transition flex items-center justify-center ${absentCls}">결석</button>
-            <button onclick="openMemoModal('${student.id}')" class="btn-press w-9 h-9 rounded-xl border text-xs transition flex items-center justify-center ${memoCls}" title="결석사유/메모">
-              <i class="fa-solid ${hasMemo ? 'fa-pen-to-square' : 'fa-note-sticky'}"></i>
-            </button>
-          </div>
-        </div>
-      `;
+      listEl.innerHTML = sectionsHtml.join('');
     }
 
     async function toggleAttendance(studentId, field) {
-      const dayRecords = { ...(attendanceMap[selectedDate] || {}) };
-      const current = { father: false, mother: false, absent: false, memo: '', ...(dayRecords[studentId] || {}) };
+      const prev = getRecord(selectedDate, studentId);
+      const next = {
+        father: Boolean(prev.father),
+        mother: Boolean(prev.mother),
+        absent: Boolean(prev.absent),
+        memo: prev.memo || ''
+      };
 
       if (field === 'father') {
-        current.father = !current.father;
-        if (current.father) current.absent = false;
+        next.father = !next.father;
+        if (next.father) next.absent = false;
       } else if (field === 'mother') {
-        current.mother = !current.mother;
-        if (current.mother) current.absent = false;
+        next.mother = !next.mother;
+        if (next.mother) next.absent = false;
       } else if (field === 'absent') {
-        current.absent = !current.absent;
-        if (current.absent) {
-          current.father = false;
-          current.mother = false;
+        next.absent = !next.absent;
+        if (next.absent) {
+          next.father = false;
+          next.mother = false;
         }
       }
 
-      dayRecords[studentId] = current;
-      attendanceMap[selectedDate] = dayRecords;
-      renderAttendanceTab();
-
-      if (!useLocalFallback && db) {
-        try {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', selectedDate), {
-            records: dayRecords,
-            updatedAt: Date.now()
-          }, { merge: true });
-        } catch (err) {
-          console.error('Save attendance error:', err);
-          showToast('저장에 실패했습니다. 연결을 확인해 주세요.');
-        }
-      } else {
-        saveLocalData();
-      }
+      await saveAttendanceRecord(selectedDate, studentId, next);
     }
 
     // --- Memo Modal ---
     function openMemoModal(studentId) {
-      activeMemoStudentId = studentId;
-      const student = students.find(s => s.id === studentId);
-      const rec = getDayRecord(selectedDate, studentId);
+      memoTargetStudentId = studentId;
+      const st = students.find(s => s.id === studentId);
+      const rec = getRecord(selectedDate, studentId);
       const dateInfo = formatKoreanDate(selectedDate);
 
-      document.getElementById('memo-modal-title').textContent = `${student ? student.name : ''} 사유 / 메모`;
+      document.getElementById('memo-modal-title').textContent = st ? `${st.name} 사유 / 메모` : '사유 / 메모 입력';
       document.getElementById('memo-modal-sub').textContent = `${dateInfo.main} (${dateInfo.sub})`;
       document.getElementById('memo-textarea').value = rec.memo || '';
 
       const tagsEl = document.getElementById('memo-quick-tags');
-      tagsEl.innerHTML = QUICK_TAGS.map(tag => `
-        <button type="button" onclick="appendQuickTag('${escapeHtml(tag)}')" class="btn-press px-2.5 py-1 rounded-full bg-stone-100 hover:bg-amber-100 hover:text-amber-800 text-stone-600 text-xs font-semibold transition">
-          + ${escapeHtml(tag)}
-        </button>
-      `).join('');
+      if (tagsEl) {
+        tagsEl.innerHTML = QUICK_TAGS.map(tag => `
+          <button type="button" onclick="appendQuickTag('${tag}')" class="btn-press px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 hover:text-amber-800 text-stone-600 text-xs font-medium transition">#${tag}</button>
+        `).join('');
+      }
 
       document.getElementById('memo-modal').classList.remove('hidden');
     }
 
     function closeMemoModal() {
-      activeMemoStudentId = null;
       document.getElementById('memo-modal').classList.add('hidden');
+      memoTargetStudentId = null;
     }
 
     function appendQuickTag(tag) {
       const ta = document.getElementById('memo-textarea');
+      if (!ta) return;
       const cur = ta.value.trim();
-      if (!cur) {
-        ta.value = tag;
-      } else if (!cur.includes(tag)) {
-        ta.value = `${cur}, ${tag}`;
-      }
+      ta.value = cur ? `${cur}, ${tag}` : tag;
       ta.focus();
     }
 
     function clearMemoText() {
-      document.getElementById('memo-textarea').value = '';
+      const ta = document.getElementById('memo-textarea');
+      if (ta) ta.value = '';
     }
 
     async function saveMemo() {
-      if (!activeMemoStudentId) return;
+      if (!memoTargetStudentId) return;
       const memoText = document.getElementById('memo-textarea').value.trim();
-      const dayRecords = { ...(attendanceMap[selectedDate] || {}) };
-      const current = { father: false, mother: false, absent: false, memo: '', ...(dayRecords[activeMemoStudentId] || {}) };
-      current.memo = memoText;
-      dayRecords[activeMemoStudentId] = current;
-      attendanceMap[selectedDate] = dayRecords;
-
+      const prev = getRecord(selectedDate, memoTargetStudentId);
+      const next = {
+        father: Boolean(prev.father),
+        mother: Boolean(prev.mother),
+        absent: Boolean(prev.absent),
+        memo: memoText
+      };
+      const targetId = memoTargetStudentId;
       closeMemoModal();
-      renderAttendanceTab();
-      showToast('사유가 저장되었습니다.');
-
-      if (!useLocalFallback && db) {
-        try {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', selectedDate), {
-            records: dayRecords,
-            updatedAt: Date.now()
-          }, { merge: true });
-        } catch (err) {
-          console.error('Save memo error:', err);
-          showToast('메모 동기화에 실패했습니다.');
-        }
-      } else {
-        saveLocalData();
-      }
+      await saveAttendanceRecord(selectedDate, targetId, next);
+      showToast('사유 메모가 저장되었습니다.');
     }
 
-    // --- TAB 2: Statistics ---
+    // ==========================================
+    // 5. TAB 2: STATISTICS (월 / 분기 / 년)
+    // ==========================================
     function setStatsPeriod(period) {
       statsPeriod = period;
       renderStats();
@@ -1158,7 +1214,13 @@
     }
 
     function shiftStatsMonth(delta) {
-      statsMonthDate = new Date(statsMonthDate.getFullYear(), statsMonthDate.getMonth() + delta, 1);
+      if (statsPeriod === 'month') {
+        statsMonthDate = new Date(statsMonthDate.getFullYear(), statsMonthDate.getMonth() + delta, 1);
+      } else if (statsPeriod === 'quarter') {
+        statsMonthDate = new Date(statsMonthDate.getFullYear(), statsMonthDate.getMonth() + delta * 3, 1);
+      } else if (statsPeriod === 'year') {
+        statsMonthDate = new Date(statsMonthDate.getFullYear() + delta, statsMonthDate.getMonth(), 1);
+      }
       renderStats();
     }
 
@@ -1170,26 +1232,35 @@
         })
         .sort();
 
+      const y = statsMonthDate.getFullYear();
+      const m = statsMonthDate.getMonth() + 1;
+
       if (statsPeriod === 'month') {
-        const y = statsMonthDate.getFullYear();
-        const m = String(statsMonthDate.getMonth() + 1).padStart(2, '0');
-        const prefix = `${y}-${m}-`;
+        const prefix = `${y}-${String(m).padStart(2, '0')}-`;
         return allDates.filter(d => d.startsWith(prefix));
       }
-      if (statsPeriod === '4weeks') {
-        return allDates.slice(-4);
+      if (statsPeriod === 'quarter') {
+        const q = Math.floor((m - 1) / 3); // 0..3
+        const startM = q * 3 + 1;
+        const endM = startM + 2;
+        return allDates.filter(d => {
+          const [dy, dm] = d.split('-').map(Number);
+          return dy === y && dm >= startM && dm <= endM;
+        });
       }
-      return allDates;
+      // year
+      const yearPrefix = `${y}-`;
+      return allDates.filter(d => d.startsWith(yearPrefix));
     }
 
     function renderStats() {
       // Period toggle styling
-      ['month', '4weeks', 'all'].forEach(p => {
+      ['month', 'quarter', 'year'].forEach(p => {
         const btn = document.getElementById(`period-btn-${p}`);
         if (!btn) return;
         btn.className = statsPeriod === p
-          ? 'px-2.5 py-1 rounded-lg bg-white text-stone-800 shadow-sm transition'
-          : 'px-2.5 py-1 rounded-lg text-stone-500 transition';
+          ? 'px-3 py-1 rounded-lg bg-white text-stone-800 shadow-sm transition'
+          : 'px-3 py-1 rounded-lg text-stone-500 transition';
       });
 
       // Service toggle styling
@@ -1201,72 +1272,66 @@
           : 'py-1.5 rounded-lg text-stone-500 transition';
       });
 
-      // Month selector visibility
-      const monthWrap = document.getElementById('stats-month-wrapper');
+      // Period navigator label
       const monthLabel = document.getElementById('stats-month-label');
-      if (monthWrap) monthWrap.classList.toggle('hidden', statsPeriod !== 'month');
       if (monthLabel) {
-        monthLabel.textContent = `${statsMonthDate.getFullYear()}년 ${statsMonthDate.getMonth() + 1}월`;
-      }
-
-      const dates = getFilteredStatsDates();
-      const targetStudents = statsService === 'ALL'
-        ? students
-        : students.filter(s => s.service === statsService);
-
-      // Populate student class filter dropdown
-      const classSelect = document.getElementById('stat-student-class-filter');
-      if (classSelect) {
-        const prevVal = classSelect.value || 'ALL';
-        const availClasses = statsService === 'ALL' ? classes : classes.filter(c => c.service === statsService);
-        let opts = `<option value="ALL">전체 반</option>`;
-        availClasses.forEach(c => {
-          opts += `<option value="${c.id}">${escapeHtml(c.service)} · ${escapeHtml(c.name)}</option>`;
-        });
-        classSelect.innerHTML = opts;
-        if (availClasses.some(c => c.id === prevVal)) {
-          classSelect.value = prevVal;
+        const y = statsMonthDate.getFullYear();
+        const m = statsMonthDate.getMonth() + 1;
+        if (statsPeriod === 'month') {
+          monthLabel.textContent = `${y}년 ${m}월`;
+        } else if (statsPeriod === 'quarter') {
+          const q = Math.floor((m - 1) / 3) + 1;
+          const startM = (q - 1) * 3 + 1;
+          const endM = startM + 2;
+          monthLabel.textContent = `${y}년 ${q}분기 (${startM}~${endM}월)`;
         } else {
-          classSelect.value = 'ALL';
+          monthLabel.textContent = `${y}년 전체`;
         }
       }
 
-      // Compute KPIs
-      let sumPresent = 0;
-      let sumPossible = 0;
-      let fatherCount = 0;
-      let motherCount = 0;
-      let bothCount = 0;
+      const dates = getFilteredStatsDates();
+      const targetClasses = statsService === 'ALL'
+        ? classes
+        : classes.filter(c => (c.service || '1부') === statsService);
+      const targetClassIds = new Set(targetClasses.map(c => c.id));
+      const targetStudents = statsService === 'ALL'
+        ? students
+        : students.filter(s => (s.service || '1부') === statsService || targetClassIds.has(s.classId));
+
+      // Compute KPI & Weekly Series
+      let totalPossible = 0;
+      let totalPresent = 0;
+      let totalFather = 0;
+      let totalMother = 0;
+      let totalBoth = 0;
 
       const weeklySeries = dates.map(d => {
-        const recs = attendanceMap[d] || {};
-        let dayPresent = 0;
-        targetStudents.forEach(s => {
-          const r = recs[s.id];
-          if (!r) return;
-          if (r.father || r.mother) {
-            dayPresent++;
-            if (r.father) fatherCount++;
-            if (r.mother) motherCount++;
-            if (r.father && r.mother) bothCount++;
+        let p = 0;
+        targetStudents.forEach(st => {
+          const rec = getRecord(d, st.id);
+          if (isPresent(rec)) {
+            p++;
+            totalPresent++;
+            if (rec.father) totalFather++;
+            if (rec.mother) totalMother++;
+            if (rec.father && rec.mother) totalBoth++;
           }
         });
-        sumPresent += dayPresent;
-        sumPossible += targetStudents.length;
+        totalPossible += targetStudents.length;
+        const rate = targetStudents.length > 0 ? Math.round((p / targetStudents.length) * 100) : 0;
         return {
           date: d,
           short: formatKoreanDate(d).short,
-          present: dayPresent,
-          total: targetStudents.length,
-          rate: targetStudents.length > 0 ? Math.round((dayPresent / targetStudents.length) * 100) : 0
+          present: p,
+          rate
         };
       });
 
-      const avgRate = sumPossible > 0 ? Math.round((sumPresent / sumPossible) * 100) : 0;
-      const avgHeadcount = dates.length > 0 ? (sumPresent / dates.length).toFixed(1) : '0';
-      const fatherPct = sumPresent > 0 ? Math.round((fatherCount / sumPresent) * 100) : 0;
-      const motherPct = sumPresent > 0 ? Math.round((motherCount / sumPresent) * 100) : 0;
-      const bothPct = sumPresent > 0 ? Math.round((bothCount / sumPresent) * 100) : 0;
+      const avgRate = totalPossible > 0 ? Math.round((totalPresent / totalPossible) * 100) : 0;
+      const avgHeadcount = dates.length > 0 ? (totalPresent / dates.length).toFixed(1).replace(/\.0$/, '') : 0;
+      const fatherPct = totalPresent > 0 ? Math.round((totalFather / totalPresent) * 100) : 0;
+      const motherPct = totalPresent > 0 ? Math.round((totalMother / totalPresent) * 100) : 0;
+      const bothPct = totalPresent > 0 ? Math.round((totalBoth / totalPresent) * 100) : 0;
 
       document.getElementById('stat-avg-rate').textContent = avgRate;
       document.getElementById('stat-avg-headcount').textContent = avgHeadcount;
@@ -1275,44 +1340,51 @@
       document.getElementById('stat-mother-pct').textContent = `${motherPct}%`;
       document.getElementById('stat-both-pct').textContent = `${bothPct}%`;
 
-      // 1부 vs 2부 comparison
-      const srvCompareEl = document.getElementById('stat-service-compare');
-      if (srvCompareEl) {
-        srvCompareEl.innerHTML = ['1부', '2부'].map(srv => {
-          const list = students.filter(s => s.service === srv);
-          let p = 0;
-          dates.forEach(d => {
-            const recs = attendanceMap[d] || {};
-            list.forEach(s => {
-              const r = recs[s.id];
-              if (r && (r.father || r.mother)) p++;
+      // 1부 vs 2부 Comparison Card
+      const compareCard = document.getElementById('stat-service-compare-card');
+      const compareList = document.getElementById('stat-service-compare');
+      if (compareCard && compareList) {
+        if (statsService === 'ALL') {
+          compareCard.classList.remove('hidden');
+          compareList.innerHTML = ['1부', '2부'].map(srv => {
+            const srvStudents = getServiceStudents(srv);
+            let pCnt = 0;
+            const poss = srvStudents.length * dates.length;
+            dates.forEach(d => {
+              srvStudents.forEach(st => {
+                if (isPresent(getRecord(d, st.id))) pCnt++;
+              });
             });
-          });
-          const poss = list.length * dates.length;
-          const pct = poss > 0 ? Math.round((p / poss) * 100) : 0;
-          const barColor = srv === '1부' ? 'bg-amber-500' : 'bg-orange-400';
-          return `
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-bold text-stone-700">${srv} <span class="text-stone-400 font-normal">(${list.length}명)</span></span>
-                <span class="font-bold text-stone-800">${pct}%</span>
+            const srvRate = poss > 0 ? Math.round((pCnt / poss) * 100) : 0;
+            const barColor = srv === '1부' ? 'bg-amber-500' : 'bg-orange-400';
+            return `
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-bold text-stone-700">${srv} <span class="font-normal text-stone-400">(${srvStudents.length}명)</span></span>
+                  <span class="font-bold text-amber-700">${srvRate}%</span>
+                </div>
+                <div class="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${srvRate}%"></div>
+                </div>
               </div>
-              <div class="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
-                <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
+        } else {
+          compareCard.classList.add('hidden');
+        }
       }
 
-      // Weekly Bar Chart
+      // Weekly / Monthly Bar Chart
+      const chartTitleEl = document.getElementById('stat-chart-title');
       const chartEl = document.getElementById('stat-weekly-chart');
+      if (chartTitleEl) {
+        chartTitleEl.textContent = statsPeriod === 'month' ? '주일별 출석 추이' : '월별 평균 출석 추이';
+      }
       if (chartEl) {
         if (weeklySeries.length === 0) {
           chartEl.innerHTML = `<div class="w-full text-center text-xs text-stone-400 self-center">선택한 기간의 출석 기록이 없습니다.</div>`;
-        } else {
-          const recent = weeklySeries.slice(-6);
-          chartEl.innerHTML = recent.map(item => `
+        } else if (statsPeriod === 'month') {
+          chartEl.innerHTML = weeklySeries.map(item => `
             <div class="flex-1 flex flex-col items-center h-full justify-end gap-1">
               <span class="text-[10px] font-bold text-amber-700">${item.present}명</span>
               <div class="w-full max-w-[34px] bg-stone-100 rounded-t-lg h-24 flex items-end overflow-hidden">
@@ -1321,40 +1393,74 @@
               <span class="text-[10px] font-medium text-stone-500">${item.short}</span>
             </div>
           `).join('');
+        } else {
+          // Group by month for Quarter (3 months) or Year (12 months)
+          const y = statsMonthDate.getFullYear();
+          const curM = statsMonthDate.getMonth() + 1;
+          const months = statsPeriod === 'quarter'
+            ? (() => {
+                const startM = Math.floor((curM - 1) / 3) * 3 + 1;
+                return [startM, startM + 1, startM + 2];
+              })()
+            : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+          const monthlySeries = months.map(mo => {
+            const prefix = `${y}-${String(mo).padStart(2, '0')}-`;
+            const items = weeklySeries.filter(w => w.date.startsWith(prefix));
+            if (items.length === 0) {
+              return { label: `${mo}월`, avgPresent: 0, rate: 0, hasData: false };
+            }
+            const avgP = items.reduce((acc, cur) => acc + cur.present, 0) / items.length;
+            const avgR = Math.round(items.reduce((acc, cur) => acc + cur.rate, 0) / items.length);
+            return {
+              label: `${mo}월`,
+              avgPresent: Number.isInteger(avgP) ? avgP : Number(avgP.toFixed(1)),
+              rate: avgR,
+              hasData: true
+            };
+          });
+
+          const isYear = statsPeriod === 'year';
+          chartEl.innerHTML = monthlySeries.map(item => `
+            <div class="flex-1 flex flex-col items-center h-full justify-end gap-1 min-w-0">
+              <span class="${isYear ? 'text-[9px]' : 'text-[10px]'} font-bold ${item.hasData ? 'text-amber-700' : 'text-stone-300'}">${item.hasData ? (isYear ? item.avgPresent : item.avgPresent + '명') : '-'}</span>
+              <div class="w-full ${isYear ? 'max-w-[18px]' : 'max-w-[38px]'} bg-stone-100 rounded-t-lg h-24 flex items-end overflow-hidden">
+                <div class="w-full ${item.hasData ? 'bg-gradient-to-t from-amber-500 to-amber-400' : 'bg-transparent'} rounded-t-lg transition-all duration-500" style="height: ${item.hasData ? Math.max(item.rate, 4) : 0}%"></div>
+              </div>
+              <span class="${isYear ? 'text-[9px]' : 'text-[10px]'} font-medium text-stone-500">${isYear ? item.label.replace('월', '') : item.label}</span>
+            </div>
+          `).join('');
         }
       }
 
-      // Class Comparison
+      // Class Comparison List
       const classListEl = document.getElementById('stat-class-list');
       if (classListEl) {
-        const targetClasses = statsService === 'ALL' ? classes : classes.filter(c => c.service === statsService);
         if (targetClasses.length === 0) {
-          classListEl.innerHTML = `<div class="text-center text-xs text-stone-400 py-3">등록된 반이 없습니다.</div>`;
+          classListEl.innerHTML = `<div class="text-xs text-stone-400 text-center py-3">등록된 반이 없습니다.</div>`;
         } else {
           classListEl.innerHTML = targetClasses.map(cls => {
             const clsStudents = students.filter(s => s.classId === cls.id);
-            let p = 0;
+            let pCnt = 0;
+            const poss = clsStudents.length * dates.length;
             dates.forEach(d => {
-              const recs = attendanceMap[d] || {};
-              clsStudents.forEach(s => {
-                const r = recs[s.id];
-                if (r && (r.father || r.mother)) p++;
+              clsStudents.forEach(st => {
+                if (isPresent(getRecord(d, st.id))) pCnt++;
               });
             });
-            const poss = clsStudents.length * dates.length;
-            const pct = poss > 0 ? Math.round((p / poss) * 100) : 0;
+            const clsRate = poss > 0 ? Math.round((pCnt / poss) * 100) : 0;
             return `
               <div>
-                <div class="flex justify-between text-xs mb-1">
+                <div class="flex items-center justify-between text-xs mb-1">
                   <span class="font-bold text-stone-700">
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 mr-1">${escapeHtml(cls.service)}</span>
+                    ${statsService === 'ALL' ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 mr-1">${escapeHtml(cls.service || '1부')}</span>` : ''}
                     ${escapeHtml(cls.name)}
-                    <span class="text-stone-400 font-normal">(${clsStudents.length}명)</span>
+                    <span class="font-normal text-stone-400 ml-1">(${clsStudents.length}명)</span>
                   </span>
-                  <span class="font-bold text-amber-700">${pct}%</span>
+                  <span class="font-bold text-stone-700">${clsRate}%</span>
                 </div>
                 <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
-                  <div class="h-full bg-stone-700 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                  <div class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: ${clsRate}%"></div>
                 </div>
               </div>
             `;
@@ -1362,86 +1468,99 @@
         }
       }
 
-      // Student list with rate & most recent memo
-      const stuListEl = document.getElementById('stat-student-list');
-      if (stuListEl) {
-        const selectedClsId = classSelect ? classSelect.value : 'ALL';
-        const filteredStu = selectedClsId === 'ALL'
-          ? targetStudents
-          : targetStudents.filter(s => s.classId === selectedClsId);
+      // Student Class Filter Dropdown
+      const stFilterEl = document.getElementById('stat-student-class-filter');
+      if (stFilterEl) {
+        const prevVal = stFilterEl.value || 'ALL';
+        stFilterEl.innerHTML = `<option value="ALL">전체 반</option>` + targetClasses.map(c =>
+          `<option value="${c.id}">${statsService === 'ALL' ? `[${escapeHtml(c.service || '1부')}] ` : ''}${escapeHtml(c.name)}</option>`
+        ).join('');
+        stFilterEl.value = targetClasses.some(c => c.id === prevVal) ? prevVal : 'ALL';
+      }
 
-        if (filteredStu.length === 0) {
-          stuListEl.innerHTML = `<div class="text-center text-xs text-stone-400 py-4">표시할 학생이 없습니다.</div>`;
+      // Student Attendance & Recent Reason List
+      const selectedStatCls = stFilterEl ? stFilterEl.value : 'ALL';
+      const statStudents = selectedStatCls === 'ALL'
+        ? targetStudents
+        : targetStudents.filter(s => s.classId === selectedStatCls);
+
+      const stListEl = document.getElementById('stat-student-list');
+      if (stListEl) {
+        if (statStudents.length === 0) {
+          stListEl.innerHTML = `<div class="text-xs text-stone-400 text-center py-4">표시할 학생이 없습니다.</div>`;
         } else {
-          const allDatesDesc = Object.keys(attendanceMap).sort().reverse();
-          stuListEl.innerHTML = filteredStu.map(s => {
-            let p = 0;
-            dates.forEach(d => {
-              const r = (attendanceMap[d] || {})[s.id];
-              if (r && (r.father || r.mother)) p++;
-            });
-            const pct = dates.length > 0 ? Math.round((p / dates.length) * 100) : 0;
-
+          const rows = statStudents.map(st => {
+            const cls = classes.find(c => c.id === st.classId);
+            let pCnt = 0;
             let recentMemo = '';
             let recentMemoDate = '';
-            for (const d of allDatesDesc) {
-              const r = (attendanceMap[d] || {})[s.id];
-              if (r && r.memo && r.memo.trim()) {
-                recentMemo = r.memo.trim();
+            dates.forEach(d => {
+              const rec = getRecord(d, st.id);
+              if (isPresent(rec)) pCnt++;
+              if (rec.memo && rec.memo.trim()) {
+                recentMemo = rec.memo.trim();
                 recentMemoDate = formatKoreanDate(d).short;
-                break;
               }
-            }
+            });
+            const rate = dates.length > 0 ? Math.round((pCnt / dates.length) * 100) : 0;
+            const rateColor = rate >= 80 ? 'text-emerald-600 bg-emerald-50' : rate >= 50 ? 'text-amber-600 bg-amber-50' : 'text-rose-600 bg-rose-50';
+            return { st, cls, pCnt, rate, rateColor, recentMemo, recentMemoDate };
+          }).sort((a, b) => a.rate - b.rate || a.st.name.localeCompare(b.st.name, 'ko'));
 
-            const badgeColor = pct >= 80 ? 'bg-emerald-50 text-emerald-700' : pct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-600';
-            return `
-              <div class="py-2.5 flex items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-sm font-bold text-stone-800">${escapeHtml(s.name)}</span>
-                    <span class="text-[10px] text-stone-400">${escapeHtml(s.service)} · ${escapeHtml(getStudentClassName(s))}</span>
-                  </div>
-                  ${recentMemo ? `<div class="text-[11px] text-stone-500 mt-0.5 truncate"><span class="text-amber-600 font-semibold">${recentMemoDate}</span> ${escapeHtml(recentMemo)}</div>` : ''}
+          stListEl.innerHTML = rows.map(item => `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold text-stone-800">${escapeHtml(item.st.name)}</span>
+                  <span class="text-[10px] text-stone-400">${item.cls ? `${escapeHtml(item.cls.service || '1부')} ${escapeHtml(item.cls.name)}` : ''}</span>
                 </div>
-                <div class="shrink-0 text-right">
-                  <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${badgeColor}">${pct}%</span>
-                  <div class="text-[10px] text-stone-400 mt-0.5">${p}/${dates.length}주</div>
-                </div>
+                ${item.recentMemo ? `<div class="text-[11px] text-stone-500 mt-0.5 truncate"><span class="text-amber-600 font-medium">[${item.recentMemoDate}]</span> ${escapeHtml(item.recentMemo)}</div>` : ''}
               </div>
-            `;
-          }).join('');
+              <div class="text-right shrink-0">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-lg ${item.rateColor}">${item.rate}%</span>
+                <div class="text-[10px] text-stone-400 mt-0.5">${item.pCnt}/${dates.length}주</div>
+              </div>
+            </div>
+          `).join('');
         }
       }
     }
 
-    // --- TAB 3: Admin Lock & Roster Management ---
+    // ==========================================
+    // 6. TAB 3: ADMIN PIN & ROSTER MANAGEMENT
+    // ==========================================
     function updateAdminNavIcon() {
       const icon = document.getElementById('nav-manage-icon');
       if (!icon) return;
-      icon.className = isAdminUnlocked ? 'fa-solid fa-lock-open text-lg mb-1' : 'fa-solid fa-lock text-lg mb-1';
+      icon.className = isAdminUnlocked
+        ? 'fa-solid fa-lock-open text-lg mb-1'
+        : 'fa-solid fa-lock text-lg mb-1';
     }
 
     function updateDefaultPinHint() {
       const hint = document.getElementById('default-pin-hint');
       if (!hint) return;
-      hint.classList.toggle('hidden', adminPin !== '1234');
+      hint.classList.toggle('hidden', adminPin !== DEFAULT_PIN);
     }
 
     function renderPinDots() {
-      const dots = document.querySelectorAll('#pin-dots span');
-      dots.forEach((dot, idx) => {
-        if (idx < pinInputBuffer.length) {
-          dot.className = 'w-3.5 h-3.5 rounded-full border-2 border-amber-500 bg-amber-500 scale-110 transition-all';
+      const dotsWrap = document.getElementById('pin-dots');
+      if (!dotsWrap) return;
+      const spans = dotsWrap.querySelectorAll('span');
+      spans.forEach((sp, i) => {
+        if (i < pinInputBuffer.length) {
+          sp.className = 'w-3.5 h-3.5 rounded-full border-2 border-amber-500 bg-amber-500 scale-110 transition-all';
         } else {
-          dot.className = 'w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all';
+          sp.className = 'w-3.5 h-3.5 rounded-full border-2 border-stone-300 bg-transparent transition-all';
         }
       });
     }
 
     function pressPinKey(digit) {
       if (pinInputBuffer.length >= 4) return;
+      const errEl = document.getElementById('pin-error-msg');
+      if (errEl) errEl.textContent = '';
       pinInputBuffer += digit;
-      document.getElementById('pin-error-msg').textContent = '';
       renderPinDots();
 
       if (pinInputBuffer.length === 4) {
@@ -1452,9 +1571,9 @@
           renderPinDots();
           updateAdminNavIcon();
           renderManageTab();
-          showToast('관리자 모드로 접속했습니다.');
+          showToast('관리자 모드가 열렸습니다.');
         } else {
-          document.getElementById('pin-error-msg').textContent = '비밀번호가 일치하지 않습니다.';
+          if (errEl) errEl.textContent = '비밀번호가 일치하지 않습니다.';
           setTimeout(() => {
             pinInputBuffer = '';
             renderPinDots();
@@ -1463,14 +1582,15 @@
       }
     }
 
-    function clearPin() {
-      pinInputBuffer = '';
-      document.getElementById('pin-error-msg').textContent = '';
+    function backspacePin() {
+      pinInputBuffer = pinInputBuffer.slice(0, -1);
       renderPinDots();
     }
 
-    function backspacePin() {
-      pinInputBuffer = pinInputBuffer.slice(0, -1);
+    function clearPin() {
+      pinInputBuffer = '';
+      const errEl = document.getElementById('pin-error-msg');
+      if (errEl) errEl.textContent = '';
       renderPinDots();
     }
 
@@ -1481,7 +1601,7 @@
       renderPinDots();
       updateAdminNavIcon();
       renderManageTab();
-      showToast('명단 관리가 잠금되었습니다.');
+      showToast('명단 관리가 잠겼습니다.');
     }
 
     function openPinChangeModal() {
@@ -1504,11 +1624,11 @@
       const errEl = document.getElementById('pin-change-error');
 
       if (cur !== adminPin) {
-        errEl.textContent = '현재 비밀번호가 일치하지 않습니다.';
+        errEl.textContent = '현재 비밀번호가 올바르지 않습니다.';
         return;
       }
       if (!/^\d{4}$/.test(next)) {
-        errEl.textContent = '새 비밀번호는 숫자 4자리여야 합니다.';
+        errEl.textContent = '새 비밀번호는 숫자 4자리로 입력해 주세요.';
         return;
       }
       if (next !== conf) {
@@ -1516,25 +1636,9 @@
         return;
       }
 
-      adminPin = next;
-      updateDefaultPinHint();
+      await saveAdminPin(next);
       closePinChangeModal();
-
-      if (!useLocalFallback && db) {
-        try {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings_v2', 'admin'), {
-            pin: adminPin,
-            updatedAt: Date.now()
-          }, { merge: true });
-          showToast('관리자 비밀번호가 변경되었습니다.');
-        } catch (err) {
-          console.error('Save PIN error:', err);
-          showToast('비밀번호 저장에 실패했습니다.');
-        }
-      } else {
-        saveLocalData();
-        showToast('관리자 비밀번호가 변경되었습니다.');
-      }
+      showToast('관리자 비밀번호가 변경되었습니다.');
     }
 
     function selectManageService(srv) {
@@ -1545,19 +1649,20 @@
     function renderManageTab() {
       const lockedView = document.getElementById('manage-locked-view');
       const unlockedView = document.getElementById('manage-unlocked-view');
-      if (!lockedView || !unlockedView) return;
+      updateDefaultPinHint();
+      updateAdminNavIcon();
 
       if (!isAdminUnlocked) {
         lockedView.classList.remove('hidden');
         unlockedView.classList.add('hidden');
         renderPinDots();
-        updateDefaultPinHint();
         return;
       }
 
       lockedView.classList.add('hidden');
       unlockedView.classList.remove('hidden');
 
+      // 1부 / 2부 switch styling
       ['1부', '2부'].forEach((srv, idx) => {
         const btn = document.getElementById(`manage-service-${idx + 1}`);
         if (!btn) return;
@@ -1569,123 +1674,76 @@
       document.getElementById('manage-class-title').textContent = `${manageService} 반 관리`;
       document.getElementById('manage-student-title').textContent = `${manageService} 학생 명단`;
 
-      const srvClasses = classes.filter(c => c.service === manageService);
-      const srvStudents = students.filter(s => s.service === manageService);
-      document.getElementById('manage-student-count').textContent = srvStudents.length;
-
-      // Class pills
+      const srvClasses = classes.filter(c => (c.service || '1부') === manageService);
       const clsListEl = document.getElementById('manage-class-list');
-      if (srvClasses.length === 0) {
-        clsListEl.innerHTML = `<span class="text-xs text-stone-400">등록된 반이 없습니다. 위에서 반을 추가해 주세요.</span>`;
-      } else {
-        clsListEl.innerHTML = srvClasses.map(c => `
-          <div class="inline-flex items-center gap-1.5 bg-stone-100 border border-stone-200/80 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-700">
-            <span>${escapeHtml(c.name)}</span>
-            <button onclick="openEditClassModal('${c.id}')" class="text-stone-400 hover:text-amber-600 px-0.5" title="수정"><i class="fa-solid fa-pen text-[10px]"></i></button>
-            <button onclick="confirmDeleteClass('${c.id}')" class="text-stone-400 hover:text-rose-500 px-0.5" title="삭제"><i class="fa-solid fa-xmark text-xs"></i></button>
-          </div>
-        `).join('');
+      if (clsListEl) {
+        if (srvClasses.length === 0) {
+          clsListEl.innerHTML = `<span class="text-xs text-stone-400">위에서 반을 추가해 주세요.</span>`;
+        } else {
+          clsListEl.innerHTML = srvClasses.map(c => `
+            <div class="inline-flex items-center gap-1.5 bg-stone-100 border border-stone-200/80 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-700">
+              <span>${escapeHtml(c.name)}</span>
+              <button onclick="openEditClassModal('${c.id}')" class="text-stone-400 hover:text-amber-600 ml-1" title="반 이름 수정"><i class="fa-solid fa-pen text-[10px]"></i></button>
+              <button onclick="confirmDeleteClass('${c.id}')" class="text-stone-400 hover:text-rose-500" title="반 삭제"><i class="fa-solid fa-trash text-[10px]"></i></button>
+            </div>
+          `).join('');
+        }
       }
 
       // Students grouped by class
-      const stuListEl = document.getElementById('manage-student-list');
-      if (srvStudents.length === 0) {
-        stuListEl.innerHTML = `<div class="text-center text-xs text-stone-400 py-5">등록된 학생이 없습니다.</div>`;
-        return;
-      }
+      const srvStudents = students.filter(s => srvClasses.some(c => c.id === s.classId));
+      document.getElementById('manage-student-count').textContent = srvStudents.length;
 
-      let html = '';
-      srvClasses.forEach(cls => {
-        const list = srvStudents.filter(s => s.classId === cls.id);
-        if (list.length === 0) return;
-        html += `
-          <div class="border border-stone-100 rounded-xl overflow-hidden">
-            <div class="bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-600 flex justify-between">
-              <span>${escapeHtml(cls.name)}</span>
-              <span class="text-stone-400">${list.length}명</span>
-            </div>
-            <div class="divide-y divide-stone-100">
-              ${list.map(s => `
-                <div class="px-3 py-2 flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <span class="text-sm font-bold text-stone-800">${escapeHtml(s.name)}</span>
-                    ${s.note ? `<span class="ml-1.5 text-[11px] text-stone-400">${escapeHtml(s.note)}</span>` : ''}
+      const stListEl = document.getElementById('manage-student-list');
+      if (stListEl) {
+        if (srvClasses.length === 0) {
+          stListEl.innerHTML = `<div class="text-xs text-stone-400 text-center py-4">먼저 반을 추가한 뒤 학생을 등록해 주세요.</div>`;
+        } else {
+          stListEl.innerHTML = srvClasses.map(cls => {
+            const clsStudents = students.filter(s => s.classId === cls.id);
+            const itemsHtml = clsStudents.length === 0
+              ? `<div class="text-xs text-stone-400 py-2 px-3">등록된 학생 없음</div>`
+              : clsStudents.map(st => `
+                  <div class="flex items-center justify-between px-3 py-2 bg-white rounded-xl border border-stone-100">
+                    <div class="min-w-0">
+                      <span class="text-xs font-bold text-stone-800">${escapeHtml(st.name)}</span>
+                      ${st.note ? `<span class="ml-1.5 text-[10px] text-stone-400">${escapeHtml(st.note)}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button onclick="openStudentModal('${st.id}')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-600 hover:text-amber-700 text-[11px] font-semibold transition">수정</button>
+                      <button onclick="confirmDeleteStudent('${st.id}')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-rose-100 text-stone-500 hover:text-rose-600 text-[11px] font-semibold transition">삭제</button>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button onclick="openStudentModal('${s.id}')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-amber-100 text-stone-600 hover:text-amber-700 text-xs font-semibold">수정</button>
-                    <button onclick="confirmDeleteStudent('${s.id}')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-rose-100 text-stone-500 hover:text-rose-600 text-xs font-semibold">삭제</button>
-                  </div>
+                `).join('');
+
+            return `
+              <div class="bg-stone-50/80 rounded-xl p-2.5 border border-stone-200/60 space-y-1.5">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-bold text-stone-600">${escapeHtml(cls.name)} (${clsStudents.length}명)</span>
                 </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      });
-
-      const classIds = new Set(srvClasses.map(c => c.id));
-      const unassigned = srvStudents.filter(s => !classIds.has(s.classId));
-      if (unassigned.length > 0) {
-        html += `
-          <div class="border border-stone-100 rounded-xl overflow-hidden">
-            <div class="bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-500">미배정 (${unassigned.length}명)</div>
-            <div class="divide-y divide-stone-100">
-              ${unassigned.map(s => `
-                <div class="px-3 py-2 flex items-center justify-between gap-2">
-                  <span class="text-sm font-bold text-stone-800">${escapeHtml(s.name)}</span>
-                  <div class="flex items-center gap-1">
-                    <button onclick="openStudentModal('${s.id}')" class="px-2 py-1 rounded-lg bg-stone-100 text-stone-600 text-xs font-semibold">수정</button>
-                    <button onclick="confirmDeleteStudent('${s.id}')" class="px-2 py-1 rounded-lg bg-stone-100 text-stone-500 text-xs font-semibold">삭제</button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
+                <div class="space-y-1.5">${itemsHtml}</div>
+              </div>
+            `;
+          }).join('');
+        }
       }
-
-      stuListEl.innerHTML = html;
     }
 
-    // --- Class CRUD ---
+    // --- Class CRUD Handlers ---
     async function handleAddClass(e) {
       e.preventDefault();
       const input = document.getElementById('new-class-name');
       const name = input.value.trim();
       if (!name) return;
-
-      const existing = classes.filter(c => c.service === manageService);
-      if (existing.some(c => c.name === name)) {
-        showToast('이미 같은 이름의 반이 있습니다.');
-        return;
-      }
-
-      const newCls = {
-        service: manageService,
-        name,
-        order: existing.length + 1
-      };
       input.value = '';
-
-      if (!useLocalFallback && db) {
-        try {
-          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'classes_v2'), newCls);
-          showToast(`[${name}] 반이 추가되었습니다.`);
-        } catch (err) {
-          console.error('Add class error:', err);
-          showToast('반 추가에 실패했습니다.');
-        }
-      } else {
-        classes.push({ id: 'cls_' + Date.now(), ...newCls });
-        saveLocalData();
-        renderAll();
-        showToast(`[${name}] 반이 추가되었습니다.`);
-      }
+      await addClassItem(manageService, name);
+      showToast(`${manageService}에 '${name}' 반이 추가되었습니다.`);
     }
 
-    function openEditClassModal(id) {
-      const cls = classes.find(c => c.id === id);
+    function openEditClassModal(classId) {
+      const cls = classes.find(c => c.id === classId);
       if (!cls) return;
-      document.getElementById('edit-class-id').value = id;
+      document.getElementById('edit-class-id').value = cls.id;
       document.getElementById('edit-class-name-input').value = cls.name;
       document.getElementById('edit-class-modal').classList.remove('hidden');
     }
@@ -1697,95 +1755,68 @@
     async function handleUpdateClassName(e) {
       e.preventDefault();
       const id = document.getElementById('edit-class-id').value;
-      const newName = document.getElementById('edit-class-name-input').value.trim();
-      if (!id || !newName) return;
-
+      const name = document.getElementById('edit-class-name-input').value.trim();
+      if (!id || !name) return;
       closeEditClassModal();
-
-      if (!useLocalFallback && db) {
-        try {
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'classes_v2', id), { name: newName });
-          showToast('반 이름이 수정되었습니다.');
-        } catch (err) {
-          console.error('Update class error:', err);
-          showToast('반 이름 수정에 실패했습니다.');
-        }
-      } else {
-        const idx = classes.findIndex(c => c.id === id);
-        if (idx >= 0) classes[idx].name = newName;
-        saveLocalData();
-        renderAll();
-        showToast('반 이름이 수정되었습니다.');
-      }
+      await updateClassItem(id, name);
+      showToast('반 이름이 수정되었습니다.');
     }
 
     function confirmDeleteClass(classId) {
       const cls = classes.find(c => c.id === classId);
       if (!cls) return;
-      const count = students.filter(s => s.classId === classId).length;
-      const msg = count > 0
-        ? `[${cls.name}] 반을 삭제하시겠습니까? 소속된 학생 ${count}명은 '미배정' 상태가 됩니다.`
-        : `[${cls.name}] 반을 삭제하시겠습니까?`;
-
-      openConfirmModal('반 삭제', msg, async () => {
-        if (!useLocalFallback && db) {
-          try {
-            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'classes_v2', classId));
-            showToast('반이 삭제되었습니다.');
-          } catch (err) {
-            console.error('Delete class error:', err);
-            showToast('반 삭제에 실패했습니다.');
-          }
-        } else {
-          classes = classes.filter(c => c.id !== classId);
-          saveLocalData();
-          renderAll();
-          showToast('반이 삭제되었습니다.');
+      openConfirmModal(
+        '반 삭제 확인',
+        `'${cls.name}' 반과 소속된 학생 명단이 함께 삭제됩니다. 계속하시겠습니까?`,
+        async () => {
+          await deleteClassItem(classId);
+          showToast(`'${cls.name}' 반이 삭제되었습니다.`);
         }
-      });
+      );
     }
 
-    // --- Student CRUD ---
-    function updateStudentModalClassOptions(preferredClassId = '') {
+    // --- Student CRUD Handlers ---
+    function updateStudentModalClassOptions(preferredClassId = null) {
       const srv = document.getElementById('student-service-select').value;
-      const sel = document.getElementById('student-class-select');
-      const srvClasses = classes.filter(c => c.service === srv);
+      const clsSelect = document.getElementById('student-class-select');
+      const srvClasses = classes.filter(c => (c.service || '1부') === srv);
       if (srvClasses.length === 0) {
-        sel.innerHTML = `<option value="">먼저 반을 추가하세요</option>`;
+        clsSelect.innerHTML = `<option value="">반을 먼저 추가하세요</option>`;
         return;
       }
-      sel.innerHTML = srvClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      clsSelect.innerHTML = srvClasses.map(c =>
+        `<option value="${c.id}">${escapeHtml(c.name)}</option>`
+      ).join('');
       if (preferredClassId && srvClasses.some(c => c.id === preferredClassId)) {
-        sel.value = preferredClassId;
+        clsSelect.value = preferredClassId;
       }
     }
 
-    function openStudentModal(studentId = '') {
-      const modal = document.getElementById('student-modal');
-      const title = document.getElementById('student-modal-title');
+    function openStudentModal(studentId = null) {
+      const titleEl = document.getElementById('student-modal-title');
       const idInput = document.getElementById('edit-student-id');
       const nameInput = document.getElementById('student-name-input');
       const srvSelect = document.getElementById('student-service-select');
       const noteInput = document.getElementById('student-note-input');
 
       if (studentId) {
-        const s = students.find(item => item.id === studentId);
-        if (!s) return;
-        title.textContent = '학생 정보 수정';
-        idInput.value = s.id;
-        nameInput.value = s.name;
-        srvSelect.value = s.service || '1부';
-        noteInput.value = s.note || '';
-        updateStudentModalClassOptions(s.classId);
+        const st = students.find(s => s.id === studentId);
+        if (!st) return;
+        titleEl.textContent = '학생 정보 수정';
+        idInput.value = st.id;
+        nameInput.value = st.name;
+        srvSelect.value = st.service || '1부';
+        noteInput.value = st.note || '';
+        updateStudentModalClassOptions(st.classId);
       } else {
-        title.textContent = '학생 추가';
+        titleEl.textContent = '학생 추가';
         idInput.value = '';
         nameInput.value = '';
         srvSelect.value = manageService;
         noteInput.value = '';
         updateStudentModalClassOptions();
       }
-      modal.classList.remove('hidden');
+      document.getElementById('student-modal').classList.remove('hidden');
     }
 
     function closeStudentModal() {
@@ -1800,77 +1831,30 @@
       const classId = document.getElementById('student-class-select').value;
       const note = document.getElementById('student-note-input').value.trim();
 
-      if (!name) return;
-      if (!classId) {
-        showToast(`${service}에 먼저 반을 추가해 주세요.`);
+      if (!name || !classId) {
+        showToast('소속 반을 먼저 생성해 주세요.');
         return;
       }
 
-      const cls = classes.find(c => c.id === classId);
-      const payload = {
-        name,
-        service,
-        classId,
-        className: cls ? cls.name : '',
-        note,
-        updatedAt: Date.now()
-      };
-
       closeStudentModal();
-
-      if (!useLocalFallback && db) {
-        try {
-          if (id) {
-            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students_v2', id), payload);
-            showToast('학생 정보가 수정되었습니다.');
-          } else {
-            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'students_v2'), {
-              ...payload,
-              createdAt: Date.now()
-            });
-            showToast(`[${name}] 학생이 추가되었습니다.`);
-          }
-        } catch (err) {
-          console.error('Save student error:', err);
-          showToast('저장에 실패했습니다.');
-        }
-      } else {
-        if (id) {
-          const idx = students.findIndex(s => s.id === id);
-          if (idx >= 0) students[idx] = { ...students[idx], ...payload };
-          showToast('학생 정보가 수정되었습니다.');
-        } else {
-          students.push({ id: 'stu_' + Date.now(), ...payload, createdAt: Date.now() });
-          showToast(`[${name}] 학생이 추가되었습니다.`);
-        }
-        students.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-        saveLocalData();
-        renderAll();
-      }
+      await saveStudentItem(id || null, { name, service, classId, note });
+      showToast(id ? '학생 정보가 수정되었습니다.' : `'${name}' 학생이 등록되었습니다.`);
     }
 
     function confirmDeleteStudent(studentId) {
-      const s = students.find(item => item.id === studentId);
-      if (!s) return;
-      openConfirmModal('학생 삭제', `[${s.name}] 학생을 명단에서 삭제하시겠습니까?`, async () => {
-        if (!useLocalFallback && db) {
-          try {
-            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students_v2', studentId));
-            showToast('학생이 삭제되었습니다.');
-          } catch (err) {
-            console.error('Delete student error:', err);
-            showToast('삭제에 실패했습니다.');
-          }
-        } else {
-          students = students.filter(item => item.id !== studentId);
-          saveLocalData();
-          renderAll();
-          showToast('학생이 삭제되었습니다.');
+      const st = students.find(s => s.id === studentId);
+      if (!st) return;
+      openConfirmModal(
+        '학생 삭제 확인',
+        `'${st.name}' 학생을 명단에서 삭제하시겠습니까?`,
+        async () => {
+          await deleteStudentItem(studentId);
+          showToast(`'${st.name}' 학생이 삭제되었습니다.`);
         }
-      });
+      );
     }
 
-    // --- Custom Confirm Modal ---
+    // --- Confirm Modal & Sample Data ---
     function openConfirmModal(title, message, onConfirm) {
       document.getElementById('confirm-title').textContent = title;
       document.getElementById('confirm-message').textContent = message;
@@ -1885,129 +1869,112 @@
     }
 
     function closeConfirmModal() {
-      confirmCallback = null;
       document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
     }
 
-    // --- Sample Data Loader ---
     function confirmLoadSample() {
       openConfirmModal(
         '샘플 데이터 불러오기',
-        '1부(사랑·믿음반)와 2부(소망·기쁨반) 샘플 명단과 최근 2주 출석 기록을 추가합니다.',
+        '1부(사랑·믿음반)와 2부(소망·기쁨반) 샘플 명단 및 최근 2주 출석 기록을 추가합니다.',
         loadSampleData
       );
     }
 
     async function loadSampleData() {
       const sampleClasses = [
-        { service: '1부', name: '사랑반', order: 1 },
-        { service: '1부', name: '믿음반', order: 2 },
-        { service: '2부', name: '소망반', order: 1 },
-        { service: '2부', name: '기쁨반', order: 2 }
+        { key: 'c1', service: '1부', name: '사랑반', order: 1 },
+        { key: 'c2', service: '1부', name: '믿음반', order: 2 },
+        { key: 'c3', service: '2부', name: '소망반', order: 1 },
+        { key: 'c4', service: '2부', name: '기쁨반', order: 2 }
       ];
 
-      const sampleStudentsByClass = {
-        '1부_사랑반': [
-          { name: '김하은', note: '' },
-          { name: '이도윤', note: '새가족' },
-          { name: '박서연', note: '' }
-        ],
-        '1부_믿음반': [
-          { name: '정시우', note: '' },
-          { name: '최지아', note: '알레르기 주의' },
-          { name: '강민준', note: '' }
-        ],
-        '2부_소망반': [
-          { name: '윤서준', note: '' },
-          { name: '장하린', note: '' },
-          { name: '임유준', note: '' }
-        ],
-        '2부_기쁨반': [
-          { name: '한지우', note: '' },
-          { name: '오예준', note: '새가족' },
-          { name: '신채원', note: '' }
-        ]
-      };
+      const sampleStudents = [
+        { key: 's1', clsKey: 'c1', service: '1부', name: '김하은', note: '' },
+        { key: 's2', clsKey: 'c1', service: '1부', name: '이도윤', note: '새가족' },
+        { key: 's3', clsKey: 'c1', service: '1부', name: '박서준', note: '' },
+        { key: 's4', clsKey: 'c2', service: '1부', name: '최지우', note: '' },
+        { key: 's5', clsKey: 'c2', service: '1부', name: '정민재', note: '' },
+        { key: 's6', clsKey: 'c3', service: '2부', name: '강서연', note: '' },
+        { key: 's7', clsKey: 'c3', service: '2부', name: '윤시우', note: '알레르기 주의' },
+        { key: 's8', clsKey: 'c4', service: '2부', name: '임예린', note: '' },
+        { key: 's9', clsKey: 'c4', service: '2부', name: '한지호', note: '' }
+      ];
 
       const classIdMap = {};
-      for (const sc of sampleClasses) {
-        const key = `${sc.service}_${sc.name}`;
-        const found = classes.find(c => c.service === sc.service && c.name === sc.name);
-        if (found) {
-          classIdMap[key] = found.id;
-        } else if (!useLocalFallback && db) {
-          const ref = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'classes_v2'), sc);
-          classIdMap[key] = ref.id;
-        } else {
-          const id = 'cls_sample_' + key;
-          classes.push({ id, ...sc });
-          classIdMap[key] = id;
-        }
-      }
+      const studentIdMap = {};
 
-      const createdStudentIds = [];
-      for (const [key, list] of Object.entries(sampleStudentsByClass)) {
-        const [service, className] = key.split('_');
-        const classId = classIdMap[key];
-        for (const item of list) {
-          const exists = students.find(s => s.service === service && s.name === item.name);
-          if (exists) {
-            createdStudentIds.push(exists.id);
-            continue;
-          }
-          const payload = {
-            service,
-            classId,
-            className,
-            name: item.name,
-            note: item.note,
-            createdAt: Date.now()
-          };
-          if (!useLocalFallback && db) {
-            const ref = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'students_v2'), payload);
-            createdStudentIds.push(ref.id);
-          } else {
-            const id = 'stu_sample_' + Math.random().toString(36).slice(2, 8);
-            students.push({ id, ...payload });
-            createdStudentIds.push(id);
-          }
-        }
-      }
+      const d0 = selectedDate;
+      const prevD = new Date(selectedDate + 'T00:00:00');
+      prevD.setDate(prevD.getDate() - 7);
+      const d1 = formatDateISO(prevD);
 
-      const thisSun = getNearestSunday(new Date());
-      const [y, m, d] = thisSun.split('-').map(Number);
-      const prevSun = formatDateISO(new Date(y, m - 1, d - 7));
-
-      const buildDay = (offsetSeed) => {
-        const recs = {};
-        createdStudentIds.forEach((sid, idx) => {
-          const mod = (idx + offsetSeed) % 5;
-          if (mod === 0) recs[sid] = { father: true, mother: true, absent: false, memo: '' };
-          else if (mod === 1) recs[sid] = { father: false, mother: true, absent: false, memo: '' };
-          else if (mod === 2) recs[sid] = { father: true, mother: false, absent: false, memo: '' };
-          else if (mod === 3) recs[sid] = { father: false, mother: true, absent: false, memo: '' };
-          else recs[sid] = { father: false, mother: false, absent: true, memo: offsetSeed === 0 ? '감기/건강' : '가족여행' };
+      if (useLocalFallback || !db) {
+        sampleClasses.forEach(c => {
+          const id = 'sample_' + c.key + '_' + Date.now();
+          classIdMap[c.key] = id;
+          classes.push({ id, service: c.service, name: c.name, order: c.order });
         });
-        return recs;
+        sampleStudents.forEach(s => {
+          const id = 'sample_' + s.key + '_' + Date.now();
+          studentIdMap[s.key] = id;
+          students.push({ id, service: s.service, classId: classIdMap[s.clsKey], name: s.name, note: s.note });
+        });
+      } else {
+        for (const c of sampleClasses) {
+          const ref = await addDoc(getColRef('classes'), { service: c.service, name: c.name, order: c.order, createdAt: Date.now() });
+          classIdMap[c.key] = ref.id;
+        }
+        for (const s of sampleStudents) {
+          const ref = await addDoc(getColRef('students'), { service: s.service, classId: classIdMap[s.clsKey], name: s.name, note: s.note, createdAt: Date.now() });
+          studentIdMap[s.key] = ref.id;
+        }
+      }
+
+      const recD0 = {
+        [studentIdMap.s1]: { father: true, mother: true, absent: false, memo: '' },
+        [studentIdMap.s2]: { father: false, mother: true, absent: false, memo: '' },
+        [studentIdMap.s3]: { father: false, mother: false, absent: true, memo: '감기/건강' },
+        [studentIdMap.s4]: { father: true, mother: false, absent: false, memo: '' },
+        [studentIdMap.s5]: { father: true, mother: true, absent: false, memo: '' },
+        [studentIdMap.s6]: { father: false, mother: true, absent: false, memo: '' },
+        [studentIdMap.s7]: { father: false, mother: false, absent: true, memo: '가족여행' },
+        [studentIdMap.s8]: { father: true, mother: true, absent: false, memo: '' },
+        [studentIdMap.s9]: { father: true, mother: false, absent: false, memo: '' }
       };
 
-      const prevRecs = buildDay(1);
-      const thisRecs = buildDay(0);
+      const recD1 = {
+        [studentIdMap.s1]: { father: false, mother: true, absent: false, memo: '' },
+        [studentIdMap.s2]: { father: true, mother: true, absent: false, memo: '' },
+        [studentIdMap.s3]: { father: true, mother: false, absent: false, memo: '' },
+        [studentIdMap.s4]: { father: false, mother: false, absent: true, memo: '가정행사' },
+        [studentIdMap.s5]: { father: false, mother: true, absent: false, memo: '' },
+        [studentIdMap.s6]: { father: true, mother: true, absent: false, memo: '' },
+        [studentIdMap.s7]: { father: true, mother: false, absent: false, memo: '' },
+        [studentIdMap.s8]: { father: false, mother: true, absent: false, memo: '' },
+        [studentIdMap.s9]: { father: false, mother: false, absent: true, memo: '늦잠/컨디션' }
+      };
 
-      if (!useLocalFallback && db) {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', prevSun), { records: prevRecs, updatedAt: Date.now() }, { merge: true });
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'attendance_v2', thisSun), { records: thisRecs, updatedAt: Date.now() }, { merge: true });
-      } else {
-        attendanceMap[prevSun] = prevRecs;
-        attendanceMap[thisSun] = thisRecs;
+      if (useLocalFallback || !db) {
+        attendanceMap[d0] = { ...(attendanceMap[d0] || {}), ...recD0 };
+        attendanceMap[d1] = { ...(attendanceMap[d1] || {}), ...recD1 };
         saveLocalData();
         renderAll();
+      } else {
+        await setDoc(getDocRef('attendance', d0), { date: d0, records: recD0, updatedAt: Date.now() }, { merge: true });
+        await setDoc(getDocRef('attendance', d1), { date: d1, records: recD1, updatedAt: Date.now() }, { merge: true });
       }
 
-      showToast('샘플 데이터가 추가되었습니다!');
+      showToast('샘플 데이터가 추가되었습니다.');
     }
 
-    // Expose handlers to global window for inline HTML events
+    function renderAll() {
+      if (currentTab === 'check') renderCheckTab();
+      if (currentTab === 'stats') renderStats();
+      if (currentTab === 'manage') renderManageTab();
+    }
+
+    // Expose handlers to global window for inline HTML attributes
     Object.assign(window, {
       switchTab,
       shiftDate,
@@ -2025,8 +1992,8 @@
       shiftStatsMonth,
       renderStats,
       pressPinKey,
-      clearPin,
       backspacePin,
+      clearPin,
       lockAdminMode,
       openPinChangeModal,
       closePinChangeModal,
@@ -2037,9 +2004,9 @@
       closeEditClassModal,
       handleUpdateClassName,
       confirmDeleteClass,
+      updateStudentModalClassOptions,
       openStudentModal,
       closeStudentModal,
-      updateStudentModalClassOptions,
       handleSaveStudent,
       confirmDeleteStudent,
       closeConfirmModal,
