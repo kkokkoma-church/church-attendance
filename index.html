@@ -303,6 +303,17 @@
             </div>
           </div>
 
+          <!-- Data Recovery Banner (Admin Only) -->
+          <div class="bg-sky-50 border border-sky-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-sky-900"><i class="fa-solid fa-rotate-left mr-1"></i>이전 명단 찾기 / 복구</h3>
+              <p class="text-xs text-sky-700/90 mt-0.5">이 기기나 이전 경로에 남아있는 명단을 찾아 현재 출석부로 복구합니다.</p>
+            </div>
+            <button onclick="scanAndRecoverData()" class="btn-press shrink-0 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition">
+              명단 찾기
+            </button>
+          </div>
+
           <!-- Sample Data Banner (Admin Only) -->
           <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div>
@@ -529,7 +540,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'church-attendance-v2';
     const LOCAL_STORAGE_KEY = 'church_attendance_v2_local_data';
@@ -1968,6 +1979,129 @@
       showToast('샘플 데이터가 추가되었습니다.');
     }
 
+    // --- Scan & Recover Previous Roster (LocalStorage + Previous Firestore Paths) ---
+    async function scanAndRecoverData() {
+      showToast('이전 명단을 검색 중입니다...');
+      const foundSources = [];
+
+      // 1) Scan browser localStorage for any saved roster data
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key) continue;
+          const raw = localStorage.getItem(key);
+          if (!raw || raw[0] !== '{') continue;
+          try {
+            const parsed = JSON.parse(raw);
+            const clsArr = Array.isArray(parsed.classes) ? parsed.classes : [];
+            const stuArr = Array.isArray(parsed.students) ? parsed.students : [];
+            const attObj = parsed.attendanceMap && typeof parsed.attendanceMap === 'object' ? parsed.attendanceMap : {};
+            if (clsArr.length > 0 || stuArr.length > 0) {
+              foundSources.push({
+                label: '이 기기 저장소(로컬)',
+                classes: clsArr,
+                students: stuArr,
+                attendanceMap: attObj
+              });
+            }
+          } catch { /* ignore non-JSON */ }
+        }
+      } catch (e) {
+        console.warn('Local scan error:', e);
+      }
+
+      // 2) Scan previous Firestore appId paths if online
+      if (db && !useLocalFallback) {
+        const candidateAppIds = [
+          'default-app-id',
+          'church-attendance',
+          'church-attendance-v1',
+          'church-attendance-app',
+          'church-attendance-pro'
+        ].filter(id => id !== appId);
+
+        for (const cid of candidateAppIds) {
+          try {
+            const clsSnap = await getDocs(collection(db, 'artifacts', cid, 'public', 'data', 'classes'));
+            const stuSnap = await getDocs(collection(db, 'artifacts', cid, 'public', 'data', 'students'));
+            if (!clsSnap.empty || !stuSnap.empty) {
+              const attSnap = await getDocs(collection(db, 'artifacts', cid, 'public', 'data', 'attendance'));
+              const attObj = {};
+              attSnap.docs.forEach(d => {
+                attObj[d.id] = d.data().records || {};
+              });
+              foundSources.push({
+                label: `이전 클라우드 폴더(${cid})`,
+                classes: clsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+                students: stuSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+                attendanceMap: attObj
+              });
+            }
+          } catch { /* ignore inaccessible paths */ }
+        }
+      }
+
+      if (foundSources.length === 0) {
+        openConfirmModal(
+          '이전 명단을 찾지 못했습니다',
+          '현재 브라우저와 이전 DB 경로에서 남은 명단을 찾지 못했습니다. 명단을 처음 입력하셨던 기기/브라우저에서 다시 시도하시거나, Firebase 콘솔의 Firestore Database 메뉴를 확인해 주세요.',
+          null
+        );
+        return;
+      }
+
+      // Pick the richest dataset found
+      foundSources.sort((a, b) => (b.students.length + b.classes.length) - (a.students.length + a.classes.length));
+      const best = foundSources[0];
+      const attCount = Object.keys(best.attendanceMap).length;
+
+      openConfirmModal(
+        '이전 명단을 찾았습니다!',
+        `[${best.label}]에서 반 ${best.classes.length}개, 학생 ${best.students.length}명, 출석 기록 ${attCount}일을 찾았습니다. 지금 출석부로 복구할까요?`,
+        async () => {
+          await restoreRecoveredDataset(best);
+        }
+      );
+    }
+
+    async function restoreRecoveredDataset(dataset) {
+      try {
+        if (useLocalFallback || !db) {
+          const existingClsIds = new Set(classes.map(c => c.id));
+          dataset.classes.forEach(c => {
+            if (!existingClsIds.has(c.id)) classes.push({ service: '1부', ...c });
+          });
+          const existingStuIds = new Set(students.map(s => s.id));
+          dataset.students.forEach(s => {
+            if (!existingStuIds.has(s.id)) students.push({ service: '1부', ...s });
+          });
+          Object.entries(dataset.attendanceMap).forEach(([dateKey, recs]) => {
+            attendanceMap[dateKey] = { ...(attendanceMap[dateKey] || {}), ...recs };
+          });
+          saveLocalData();
+          renderAll();
+        } else {
+          for (const c of dataset.classes) {
+            const { id, ...rest } = c;
+            const docId = id || ('cls_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+            await setDoc(getDocRef('classes', docId), { service: '1부', ...rest }, { merge: true });
+          }
+          for (const s of dataset.students) {
+            const { id, ...rest } = s;
+            const docId = id || ('stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+            await setDoc(getDocRef('students', docId), { service: '1부', ...rest }, { merge: true });
+          }
+          for (const [dateKey, recs] of Object.entries(dataset.attendanceMap)) {
+            await setDoc(getDocRef('attendance', dateKey), { date: dateKey, records: recs, updatedAt: Date.now() }, { merge: true });
+          }
+        }
+        showToast('이전 명단과 기록이 모두 복구되었습니다!');
+      } catch (err) {
+        console.error('Restore failed:', err);
+        showToast('복구 중 오류가 발생했습니다.');
+      }
+    }
+
     function renderAll() {
       if (currentTab === 'check') renderCheckTab();
       if (currentTab === 'stats') renderStats();
@@ -2010,7 +2144,8 @@
       handleSaveStudent,
       confirmDeleteStudent,
       closeConfirmModal,
-      confirmLoadSample
+      confirmLoadSample,
+      scanAndRecoverData
     });
 
     // Bootstrap app immediately (module scripts run after DOM parsing)
